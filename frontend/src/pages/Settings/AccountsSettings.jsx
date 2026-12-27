@@ -7,9 +7,9 @@ import {
     EyeIcon,
     EyeOffIcon,
     MoreIcon,
-    CheckIcon,
-    CloseIcon,
-    ChevronIcon,
+    IconCheckSmall,
+    IconClose,
+    IconChevronDown,
     InfoIcon,
     IconPlus,
 } from "../../components/Icons";
@@ -79,7 +79,7 @@ const AccountCardItem = memo(
                                 onClick={() => onMove(index, -1)}
                                 disabled={index === 0}
                             >
-                                <ChevronIcon rotated />
+                                <IconChevronDown size={13} rotated />
                             </button>
                             <button
                                 type="button"
@@ -88,7 +88,7 @@ const AccountCardItem = memo(
                                 onClick={() => onMove(index, 1)}
                                 disabled={index === totalAccounts - 1}
                             >
-                                <ChevronIcon />
+                                <IconChevronDown size={13} />
                             </button>
                         </div>
                     )}
@@ -154,7 +154,7 @@ const AccountCardItem = memo(
                                         aria-label="Close menu"
                                         onClick={onCloseMenu}
                                     >
-                                        <CloseIcon />
+                                        <IconClose />
                                     </button>
                                 </div>
                                 {!isActive && (
@@ -214,7 +214,7 @@ const AccountCardItem = memo(
                                 aria-label="Cancel edit"
                                 onClick={onCloseEdit}
                             >
-                                <CloseIcon />
+                                <IconClose />
                             </button>
                         </div>
 
@@ -314,7 +314,7 @@ const AccountCardItem = memo(
                                     </>
                                 ) : (
                                     <>
-                                        <CheckIcon /> Save changes
+                                        <IconCheckSmall size={10} /> Save changes
                                     </>
                                 )}
                             </button>

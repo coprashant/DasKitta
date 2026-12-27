@@ -7,7 +7,7 @@ import {
     getUserDetailsApi,
 } from "../../api/auth.js";
 import { useAuth } from "../../hooks/useAuth";
-import { ChevronIcon, EyeIcon, EyeOffIcon } from "../../components/Icons";
+import { IconChevronDown, EyeIcon, EyeOffIcon } from "../../components/Icons";
 import OtpInput from "../../components/OtpInput/OtpInput.jsx";
 import { PasswordStrength } from "../../components/FieldHints/FieldHints";
 import {
@@ -137,7 +137,7 @@ function SettingsRow({ label, value, children, open, onToggle, id }) {
                         open ? " stg-row-chevron-open" : ""
                     }`}
                 >
-                    <ChevronIcon />
+                    <IconChevronDown size={13} />
                 </span>
             </button>
 

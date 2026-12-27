@@ -77,15 +77,8 @@ export const IconAlertCircle = () => (
 
 /*  actions  */
 
-export const IconPlus = () => (
-    <Svg size={13} strokeWidth="2.2">
-        <path d="M5 12h14" />
-        <path d="M12 5v14" />
-    </Svg>
-);
-
-export const PlusIcon = () => (
-    <Svg size={15} strokeWidth="2.5">
+export const IconPlus = ({ size = 13, strokeWidth = 2.2 }) => (
+    <Svg size={size} strokeWidth={strokeWidth}>
         <path d="M5 12h14" />
         <path d="M12 5v14" />
     </Svg>
@@ -97,26 +90,13 @@ export const MinusIcon = () => (
     </Svg>
 );
 
-export const IconCheckSmall = () => (
-    <Svg size={11} strokeWidth="3">
+export const IconCheckSmall = ({ size = 11 }) => (
+    <Svg size={size} strokeWidth="3">
         <path d="M20 6 9 17l-5-5" />
     </Svg>
 );
 
-export const CheckIcon = () => (
-    <Svg size={10} strokeWidth="3">
-        <path d="M20 6 9 17l-5-5" />
-    </Svg>
-);
-
-export const CloseIcon = () => (
-    <Svg size={13} strokeWidth="2.5">
-        <path d="M18 6 6 18" />
-        <path d="m6 6 12 12" />
-    </Svg>
-);
-
-export const ClearIcon = () => (
+export const IconClose = () => (
     <Svg size={13} strokeWidth="2.5">
         <path d="M18 6 6 18" />
         <path d="m6 6 12 12" />
@@ -217,15 +197,9 @@ export const SpinnerIcon = () => (
 
 /*  chevrons and arrows  */
 
-export const IconChevronDown = () => (
-    <Svg size={12} strokeWidth="2.5">
-        <path d="m6 9 6 6 6-6" />
-    </Svg>
-);
-
-export const ChevronIcon = ({ rotated }) => (
+export const IconChevronDown = ({ rotated = false, size = 12 }) => (
     <Svg
-        size={13}
+        size={size}
         strokeWidth="2.5"
         style={{ transform: rotated ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}
     >
@@ -331,15 +305,35 @@ export const IconFile = () => (
     </Svg>
 );
 
-export const IconSearch = () => (
-    <Svg size={15} strokeWidth="2">
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.3-4.3" />
+export const IconFilePdf = ({ size = 16, ...rest }) => (
+    <Svg size={size} {...rest}>
+        <path
+            d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"
+            {...duo}
+        />
+        <path d="M14 2v6h6" />
+        <path d="M8 12.5h4" />
+        <path d="M8 16h2.5" />
+        <path d="M18 14v7m-2.5-2.5L18 21l2.5-2.5" />
     </Svg>
 );
 
-export const SearchIcon = () => (
-    <Svg size={14} strokeWidth="2">
+export const IconFileCsv = ({ size = 16, ...rest }) => (
+    <Svg size={size} {...rest}>
+        <path
+            d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"
+            {...duo}
+        />
+        <path d="M14 2v6h6" />
+        <rect x="7.5" y="11" width="6.5" height="6" rx="0.8" />
+        <path d="M10.75 11v6M7.5 14h6.5" strokeWidth="1.4" />
+        <path d="M18 14v7m-2.5-2.5L18 21l2.5-2.5" />
+    </Svg>
+);
+
+
+export const IconSearch = ({ size = 15 }) => (
+    <Svg size={size} strokeWidth="2">
         <circle cx="11" cy="11" r="8" />
         <path d="m21 21-4.3-4.3" />
     </Svg>
@@ -347,15 +341,8 @@ export const SearchIcon = () => (
 
 /*  people and account  */
 
-export const IconUser = () => (
-    <Svg size={20}>
-        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-        <circle cx="12" cy="7" r="4" />
-    </Svg>
-);
-
-export const ProfileIcon = () => (
-    <Svg size={15} strokeWidth="2">
+export const IconUser = ({ size = 20, strokeWidth = 1.8 }) => (
+    <Svg size={size} strokeWidth={strokeWidth}>
         <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
         <circle cx="12" cy="7" r="4" />
     </Svg>
@@ -388,13 +375,6 @@ export const SignOutIcon = () => (
 /*  notifications */
 
 export const IconBell = () => (
-    <Svg size={16} strokeWidth="2">
-        <path d="M10.268 21a2 2 0 0 0 3.464 0" />
-        <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
-    </Svg>
-);
-
-export const BellIcon = () => (
     <Svg size={16} strokeWidth="2">
         <path d="M10.268 21a2 2 0 0 0 3.464 0" />
         <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />

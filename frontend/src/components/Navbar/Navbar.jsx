@@ -7,8 +7,8 @@ import { useNotifications } from "../../hooks/useNotifications";
 import NotificationPanel from "../NotificationPanel/NotificationPanel";
 import { usePWAInstall } from "../PWAInstall";
 import {
-  BellIcon, SunIcon, MoonIcon, ProfileIcon, CheckIcon,
-  PlusIcon, SettingsIcon, SignOutIcon, UsersIcon, IconDownload, IconShare, CloseIcon
+  IconBell, SunIcon, MoonIcon, IconUser, IconCheckSmall,
+  IconPlus, SettingsIcon, SignOutIcon, UsersIcon, IconDownload, IconShare, IconClose
 } from "../Icons";
 import "./Navbar.css";
 
@@ -65,7 +65,7 @@ const ProfileDropdown = ({ onClose, showDownloadApp, onDownloadApp }) => {
                           <span className="profile-account-meta">{acc.username}</span>
                         </div>
                         {active && (
-                            <span className="profile-account-check"><CheckIcon /></span>
+                            <span className="profile-account-check"><IconCheckSmall size={10} /></span>
                         )}
                       </button>
                   );
@@ -78,7 +78,7 @@ const ProfileDropdown = ({ onClose, showDownloadApp, onDownloadApp }) => {
 
         <div className="profile-dropdown-actions">
           <Link to="/settings/accounts/add" className="profile-action-btn" onClick={onClose} role="menuitem">
-            <PlusIcon /><span>Add account</span>
+            <IconPlus size={15} strokeWidth={2.5} /><span>Add account</span>
           </Link>
           <Link to="/settings/accounts" className="profile-action-btn" onClick={onClose} role="menuitem">
             <UsersIcon /><span>Manage accounts</span>
@@ -149,7 +149,7 @@ const BellButton = () => {
             aria-expanded={open}
             aria-haspopup="true"
         >
-          <BellIcon />
+          <IconBell />
           {unreadCount > 0 && (
               <span className="bell-badge" aria-hidden="true">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -278,7 +278,7 @@ const Navbar = () => {
                         aria-expanded={profileOpen}
                         aria-haspopup="true"
                     >
-                      <ProfileIcon />
+                      <IconUser size={15} strokeWidth={2} />
                       {profileOpen && <span className="navbar-indicator-dot" aria-hidden="true" />}
                     </button>
                     {profileOpen && (
@@ -327,7 +327,7 @@ const Navbar = () => {
                     onClick={() => { setShowInstallHelp(false); profileButtonRef.current?.focus(); }}
                     aria-label="Close"
                 >
-                  <CloseIcon />
+                  <IconClose />
                 </button>
 
                 <div className="profile-install-help-icon"><IconShare /></div>

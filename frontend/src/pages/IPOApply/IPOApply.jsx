@@ -10,12 +10,12 @@ import {
     streamApplyJobApi,
 } from "../../api/ipo";
 import {
-    CheckIcon,
-    ChevronIcon,
-    ClearIcon,
+    IconCheckSmall,
+    IconChevronDown,
+    IconClose,
     MinusIcon,
-    PlusIcon,
-    SearchIcon,
+    IconPlus,
+    IconSearch,
     SpinnerIcon,
 } from "../../components/Icons";
 import Layout from "../../components/Layout/Layout.jsx";
@@ -1023,7 +1023,7 @@ const IPOApply = () => {
                         aria-expanded={searchOpen}
                         onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
                     >
-                        <SearchIcon />
+                        <IconSearch size={14} />
                     </button>
                 )}
                 {view === "choose" && !accountsError && filteredAccounts.length > 0 && (
@@ -1045,7 +1045,7 @@ const IPOApply = () => {
                         onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }}
                     />
                     <button type="button" className="ipo-icon-btn" aria-label="Close search" onClick={closeSearch}>
-                        <ClearIcon />
+                        <IconClose />
                     </button>
                 </div>
             )}
@@ -1075,7 +1075,7 @@ const IPOApply = () => {
                         const on = selectedAccounts.includes(acc.id);
                         return (
                             <button type="button" key={acc.id} className="ipo-acc-row" onClick={() => toggleAccount(acc.id)} disabled={view === "confirm"} aria-pressed={on}>
-                                <span className={`ipo-checkbox${on ? " on" : ""}`}>{on && <CheckIcon />}</span>
+                                <span className={`ipo-checkbox${on ? " on" : ""}`}>{on && <IconCheckSmall size={10} />}</span>
                                 <span className="ipo-acc-info">
                                     <span className="ipo-name">{acc.fullName}</span>
                                     <span className="ipo-meta">{acc.username}{acc.dpCode ? ` · DP ${acc.dpCode}` : ""}</span>
@@ -1115,7 +1115,7 @@ const IPOApply = () => {
                     onBlur={() => setKittaBoth(clampKitta(Number(kittaInput)))}
                 />
                 <button type="button" className="kitta-btn" aria-label="Increase kitta" onClick={() => setKittaBoth(clampKitta(kitta + kittaStep))}>
-                    <PlusIcon />
+                    <IconPlus size={15} strokeWidth={2.5} />
                 </button>
                 <div className="kitta-quick">
                     {quickKitta.map((n) => (
@@ -1223,7 +1223,7 @@ const IPOApply = () => {
                             {showOthers
                                 ? "Hide Other Categories"
                                 : `Other Categories & Reserved Quotas (${otherCount})`}
-                            <ChevronIcon rotated={showOthers} />
+                            <IconChevronDown size={13} rotated={showOthers} />
                         </button>
                         {showOthers && (
                             <div className="ipo-others-content anim-fade-up">

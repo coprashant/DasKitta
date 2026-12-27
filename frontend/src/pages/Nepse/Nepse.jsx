@@ -56,7 +56,7 @@ import {
     IconArrowUp,
     IconArrowDown,
     IconChevronDown,
-    ClearIcon,
+    IconClose,
 } from "../../components/Icons.jsx";
 import {
     fmt,
@@ -755,7 +755,7 @@ function PortfolioFeed({ rows, loading, portfolio }) {
                                 onClick={() => portfolio.remove(h.symbol)}
                                 aria-label={`Remove ${h.symbol} from portfolio`}
                             >
-                                <ClearIcon />
+                                <IconClose />
                             </button>
                         </div>
                     ))}

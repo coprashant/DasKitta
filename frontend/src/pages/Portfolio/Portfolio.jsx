@@ -16,6 +16,8 @@ import {
     IconArrowDown,
     IconUser,
     IconDownload,
+    IconFileCsv,
+    IconFilePdf,
 } from "../../components/Icons.jsx";
 import "./Portfolio.css";
 
@@ -327,6 +329,28 @@ const Portfolio = () => {
                     </div>
                     {activeAccount && (
                         <div className="portfolio-toolbar">
+                            <div className="portfolio-export-actions" role="group" aria-label="Export portfolio">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm btn-toolbar btn-refresh"
+                                    onClick={exportPDF}
+                                    disabled={!hasHoldings}
+                                    aria-label="Download portfolio as PDF"
+                                >
+                                    <IconFilePdf />
+                                    PDF
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm btn-toolbar btn-refresh"
+                                    onClick={exportCSV}
+                                    disabled={!hasHoldings}
+                                    aria-label="Download portfolio as CSV"
+                                >
+                                    <IconFileCsv />
+                                    CSV
+                                </button>
+                            </div>
                             <div className="portfolio-export-menu" ref={exportMenuRef}>
                                 <button
                                     type="button"
@@ -349,22 +373,22 @@ const Portfolio = () => {
                                             className="export-dropdown-item"
                                             role="menuitem"
                                             onClick={() => {
-                                                exportCSV();
+                                                exportPDF();
                                                 setIsExportMenuOpen(false);
                                             }}
                                         >
-                                            Export as .csv
+                                            <IconFilePdf />  PDF
                                         </button>
                                         <button
                                             type="button"
                                             className="export-dropdown-item"
                                             role="menuitem"
                                             onClick={() => {
-                                                exportPDF();
+                                                exportCSV();
                                                 setIsExportMenuOpen(false);
                                             }}
                                         >
-                                            Export as .pdf
+                                            <IconFileCsv />  CSV
                                         </button>
                                     </div>
                                 )}

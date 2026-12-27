@@ -9,7 +9,7 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import {
     IconSearch,
-    ClearIcon,
+    IconClose,
     ChevronLeft,
     ChevronRight,
     IconRefresh,
@@ -849,7 +849,7 @@ export function TermSearch({
                         onClick={clear}
                         aria-label="clear search"
                     >
-                        <ClearIcon />
+                        <IconClose />
                     </button>
                 ) : (
                     <span className="term-search-kbd" aria-hidden="true">
@@ -960,7 +960,7 @@ export function AlertBanner({ alerts }) {
                         onClick={() => alerts.dismiss(a.id)}
                         aria-label={`Dismiss alert for ${a.symbol}`}
                     >
-                        <ClearIcon />
+                        <IconClose />
                     </button>
                 </div>
             ))}
@@ -1117,7 +1117,7 @@ export function AlertManager({ alerts, symbol = null, rows = [] }) {
                             onClick={() => alerts.remove(a.id)}
                             aria-label={`Remove alert for ${a.symbol}`}
                         >
-                            <ClearIcon />
+                            <IconClose />
                         </button>
                     </div>
                 ))

@@ -11,8 +11,8 @@ import {
   ChevronLeft,
   ChevronRight,
   EmptyIllustration,
-  SearchIcon,
-  ClearIcon,
+  IconSearch,
+  IconClose,
   IconStack,
   IconCheck,
   IconClock,
@@ -230,7 +230,7 @@ const History = () => {
 
                   <div className="history-controls">
                     <div className="history-search-wrap">
-                      <span className="history-search-icon"><SearchIcon /></span>
+                      <span className="history-search-icon"><IconSearch size={14} /></span>
                       <input
                           type="text"
                           className="history-search"
@@ -246,7 +246,7 @@ const History = () => {
                               onClick={() => setSearch("")}
                               aria-label="Clear search"
                           >
-                            <ClearIcon />
+                            <IconClose />
                           </button>
                       )}
                     </div>

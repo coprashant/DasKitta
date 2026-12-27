@@ -1,11 +1,11 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import Layout from "../../components/Layout/Layout.jsx";
-import { SettingsIcon, ProfileIcon, UsersIcon, IconPlus } from "../../components/Icons.jsx";
+import { SettingsIcon, IconUser, UsersIcon, IconPlus } from "../../components/Icons.jsx";
 import "./Settings.css";
 
 const TABS = [
-    { to: "/settings/profile", label: "Profile", icon: ProfileIcon, end: true },
+    { to: "/settings/profile", label: "Profile", icon: () => <IconUser size={15} strokeWidth={2} />, end: true },
     { to: "/settings/general", label: "General", icon: SettingsIcon, end: true },
     { to: "/settings/accounts", label: "Accounts", icon: UsersIcon, end: true },
     { to: "/settings/accounts/add", label: "Add account", icon: IconPlus, end: true },

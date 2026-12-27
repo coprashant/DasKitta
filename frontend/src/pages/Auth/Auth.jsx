@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import OtpInput from "../../components/OtpInput/OtpInput";
 import { PasswordStrength } from "../../components/FieldHints/FieldHints";
-import { EyeIcon, EyeOffIcon, CloseIcon, SpinnerIcon, CheckIcon, IconAlertCircle } from "../../components/Icons";
+import { EyeIcon, EyeOffIcon, IconClose, SpinnerIcon, IconCheckSmall, IconAlertCircle } from "../../components/Icons";
 import { verifyOtpApi, resendOtpApi, forgotPasswordApi, resetPasswordApi } from "../../api/auth";
 import {
     USERNAME_MIN,
@@ -411,7 +411,7 @@ const Auth = () => {
                     onClick={handleClose}
                     aria-label="Close dialog"
                 >
-                    <CloseIcon />
+                    <IconClose />
                 </button>
 
                 {/* keyed on mode so each stage animates in */}
@@ -456,7 +456,7 @@ const Auth = () => {
 
                     {successMessage && (
                         <div className="auth-success-banner" role="status">
-                            <CheckIcon />
+                            <IconCheckSmall size={10} />
                             <span>{successMessage}</span>
                         </div>
                     )}

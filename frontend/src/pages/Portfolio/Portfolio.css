@@ -35,7 +35,18 @@
 }
 
 .portfolio-export-menu {
+  display: none;
   position: relative;
+}
+
+.portfolio-export-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.portfolio-export-actions .btn {
+  gap: 6px;
 }
 
 .btn-export-toggle {
@@ -121,6 +132,14 @@
     display: none;
   }
 
+  .portfolio-export-actions {
+    display: none;
+  }
+
+  .portfolio-export-menu {
+    display: block;
+  }
+
   .portfolio-toolbar {
     gap: 2px;
   }
@@ -152,7 +171,8 @@
 
   .export-dropdown {
     right: 0;
-    min-width: 148px;
+    width: min(148px, calc(100vw - 28px));
+    min-width: 0;
   }
 }
 
