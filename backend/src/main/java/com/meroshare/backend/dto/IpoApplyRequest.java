@@ -15,7 +15,8 @@ public class IpoApplyRequest {
     @NotBlank(message = "Company name is required")
     private String companyName;
 
-    @Min(value = 10, message = "Minimum 10 kitta")
+    // the real per issue minimum is enforced in IpoService from MeroShare's minUnit
+    @Min(value = 1, message = "Kitta must be at least 1")
     private int kitta;
 
     @NotEmpty(message = "Select at least one account")

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { getAccountsApi } from "../../api/accounts";
 import {
     cancelApplyJobApi,
+    getIpoDetailsApi,
     getOpenIposApi,
     getApplyJobSnapshotApi,
     retryFailedApplyJobApi,
@@ -56,6 +57,10 @@ const resolveErrorMessage = (error, fallback) => {
     if (status === 409) return "This application cannot be submitted in its current state.";
     if (status === 422) return "Some application details are invalid. Check your selections and try again.";
     if (status === 429) return "Too many requests. Please wait and try again.";
+    // server messages marked INVALID_INPUT are written to be shown to users
+    if (status === 400 && error.response.data?.code === "INVALID_INPUT" && error.response.data?.message) {
+        return error.response.data.message;
+    }
     if (status >= 500) return "The service is temporarily unavailable. Please try again.";
     return fallback;
 };
@@ -206,6 +211,19 @@ const closingMap = safeIpoData.reduce((acc, d) => {
     return acc;
 }, {});
 
+const DEFAULT_MIN_KITTA = 10;
+
+const formatRs = (n) =>
+    `Rs ${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+// min, max and step come from the issue itself, step is minUnit as per the MeroShare reference
+const getKittaError = (value, min, max, step) => {
+    if (!Number.isInteger(value) || value < min) return `Minimum kitta is ${min}`;
+    if (max && value > max) return `Maximum kitta is ${max}`;
+    if (step > 1 && value % step !== 0) return `Kitta must be a multiple of ${step}`;
+    return null;
+};
+
 const IPOApply = () => {
     const { refresh: refreshNotifications } = useNotifications();
     const [ipos, setIpos] = useState([]);
@@ -246,6 +264,14 @@ const IPOApply = () => {
     const activeJobRef = useRef(null);
     const streamAbortRef = useRef(null);
     const mountedRef = useRef(false);
+    const kittaRef = useRef(kitta);
+
+    // null until loaded or when MeroShare details are unavailable, then the old defaults apply
+    const [issueDetails, setIssueDetails] = useState(null);
+    const minKitta = issueDetails?.minUnit ?? DEFAULT_MIN_KITTA;
+    const maxKitta = issueDetails?.maxUnit >= minKitta ? issueDetails.maxUnit : null;
+    const kittaStep = issueDetails?.minUnit ?? 1;
+    const ratePerKitta = issueDetails?.sharePerUnit ?? null;
 
     const hydrateSnapshot = useCallback(async (jobId) => {
         const snapRes = await getApplyJobSnapshotApi(jobId);
@@ -519,6 +545,35 @@ const IPOApply = () => {
         fetchData();
     }, [fetchData]);
 
+    const selectedShareId = selectedIpo?.companyShareId;
+    useEffect(() => {
+        setIssueDetails(null);
+        if (!selectedShareId) return undefined;
+        let stale = false;
+        getIpoDetailsApi(selectedShareId)
+            .then((res) => {
+                const d = res?.data;
+                if (!stale && d && typeof d === "object" && d.minUnit) setIssueDetails(d);
+            })
+            .catch(() => {
+                // keep the default minimum, the server still checks on apply
+            });
+        return () => { stale = true; };
+    }, [selectedShareId]);
+
+    useEffect(() => {
+        kittaRef.current = kitta;
+    }, [kitta]);
+
+    // keep the entered kitta valid for the newly loaded issue
+    useEffect(() => {
+        if (!issueDetails || applyingRef.current) return;
+        if (getKittaError(kittaRef.current, minKitta, maxKitta, kittaStep)) {
+            setKitta(minKitta);
+            setKittaInput(String(minKitta));
+        }
+    }, [issueDetails, minKitta, maxKitta, kittaStep]);
+
     useEffect(() => {
         if (!accountsLoaded) return;
         const validIds = new Set(accounts.map((a) => a.id));
@@ -587,10 +642,11 @@ const IPOApply = () => {
         if (!mountedRef.current || applyingRef.current) return;
 
         const normalizedKitta = Number(kitta);
-        if (!Number.isInteger(normalizedKitta) || normalizedKitta < 10) {
-            setKitta(10);
-            setKittaInput("10");
-            toast.error("Minimum kitta is 10");
+        const kittaError = getKittaError(normalizedKitta, minKitta, maxKitta, kittaStep);
+        if (kittaError) {
+            setKitta(minKitta);
+            setKittaInput(String(minKitta));
+            toast.error(kittaError);
             return;
         }
 
@@ -615,7 +671,11 @@ const IPOApply = () => {
             };
         });
 
-        const info = { name: selectedIpo.companyName || selectedIpo.scrip, kitta: normalizedKitta };
+        const info = {
+            name: selectedIpo.companyName || selectedIpo.scrip,
+            kitta: normalizedKitta,
+            rate: ratePerKitta,
+        };
         setJobInfo(info);
         localStorage.setItem(ACTIVE_APPLY_INFO_KEY, JSON.stringify(info));
         closeSearch();
@@ -662,7 +722,7 @@ const IPOApply = () => {
             setActiveJobId(null);
             activeJobRef.current = null;
         }
-    }, [selectedIpo, selectedAccounts, kitta, accounts, attachJobStream, closeSearch]);
+    }, [selectedIpo, selectedAccounts, kitta, accounts, attachJobStream, closeSearch, minKitta, maxKitta, kittaStep, ratePerKitta]);
 
     const handleApply = useCallback(() => {
         const normalizedKitta = Number(kitta);
@@ -674,14 +734,15 @@ const IPOApply = () => {
             toast.error("Select at least one account");
             return;
         }
-        if (!Number.isInteger(normalizedKitta) || normalizedKitta < 10) {
-            toast.error("Minimum kitta is 10");
+        const kittaError = getKittaError(normalizedKitta, minKitta, maxKitta, kittaStep);
+        if (kittaError) {
+            toast.error(kittaError);
             return;
         }
         if (applyingRef.current) return;
         closeSearch();
         setConfirmOpen(true);
-    }, [kitta, selectedIpo, selectedAccounts.length, closeSearch]);
+    }, [kitta, selectedIpo, selectedAccounts.length, closeSearch, minKitta, maxKitta, kittaStep]);
 
     const handleRetryFailed = useCallback(async () => {
         if (!activeJobId || applyingRef.current) return;
@@ -837,6 +898,7 @@ const IPOApply = () => {
     const renderPanel = () => {
         const shownKitta = inJob ? jobInfo?.kitta : kitta;
         const shownCount = inJob ? totalCount : selectedAccounts.length;
+        const shownRate = inJob ? jobInfo?.rate : ratePerKitta;
         return (
             <>
                 <h2 className="ipo-section-label">{panelTitle}</h2>
@@ -844,7 +906,16 @@ const IPOApply = () => {
                     <div className="ipo-line"><span>IPO</span><strong>{(inJob ? jobInfo?.name : ipoName) || (inJob ? "Selected IPO" : "Not chosen")}</strong></div>
                     <div className="ipo-line"><span>Kitta per account</span><strong>{shownKitta ?? "-"}</strong></div>
                     <div className="ipo-line"><span>Accounts</span><strong>{shownCount}</strong></div>
+                    {shownRate > 0 && shownKitta > 0 && (
+                        <>
+                            <div className="ipo-line"><span>Rate per kitta</span><strong>{formatRs(shownRate)}</strong></div>
+                            <div className="ipo-line"><span>Amount per account</span><strong>{formatRs(shownKitta * shownRate)}</strong></div>
+                        </>
+                    )}
                     <div className="ipo-line ipo-total"><span>Total kitta</span><strong>{shownKitta ? shownKitta * shownCount : "-"}</strong></div>
+                    {shownRate > 0 && shownKitta > 0 && (
+                        <div className="ipo-line"><span>Total amount</span><strong>{formatRs(shownKitta * shownRate * shownCount)}</strong></div>
+                    )}
                 </div>
                 {inJob && <p className="ipo-panel-status">{view === "done" ? resultText : doneText}</p>}
                 {renderActions()}
@@ -891,6 +962,18 @@ const IPOApply = () => {
         setKitta(value);
         setKittaInput(String(value));
     };
+
+    // snaps typed or stepped values onto the allowed range
+    const clampKitta = (value) => {
+        let v = Number.isFinite(value) && value > 0 ? Math.floor(value) : minKitta;
+        if (maxKitta && v > maxKitta) v = maxKitta;
+        if (kittaStep > 1) v = Math.max(minKitta, Math.floor(v / kittaStep) * kittaStep);
+        return Math.max(minKitta, v);
+    };
+
+    const quickKitta = [1, 2, 5]
+        .map((m) => minKitta * m)
+        .filter((n) => !maxKitta || n <= maxKitta);
 
     const renderProgress = () => {
         const rows = progressDone
@@ -1009,10 +1092,12 @@ const IPOApply = () => {
         <section className="ipo-section">
             <div className="ipo-head">
                 <h2 className="ipo-section-label">Kitta</h2>
-                <span className="ipo-hint">Minimum 10</span>
+                <span className="ipo-hint">
+                    Minimum {minKitta}{maxKitta ? `, maximum ${maxKitta}` : ""}{kittaStep > 1 ? `, multiples of ${kittaStep}` : ""}
+                </span>
             </div>
             <div className="kitta-row">
-                <button type="button" className="kitta-btn" aria-label="Decrease kitta" onClick={() => setKittaBoth(Math.max(10, kitta - 1))}>
+                <button type="button" className="kitta-btn" aria-label="Decrease kitta" onClick={() => setKittaBoth(Math.max(minKitta, kitta - kittaStep))}>
                     <MinusIcon />
                 </button>
                 <input
@@ -1027,13 +1112,13 @@ const IPOApply = () => {
                         setKittaInput(value);
                         setKitta(Number(value));
                     }}
-                    onBlur={() => setKittaBoth(Math.max(10, Number(kittaInput) || 10))}
+                    onBlur={() => setKittaBoth(clampKitta(Number(kittaInput)))}
                 />
-                <button type="button" className="kitta-btn" aria-label="Increase kitta" onClick={() => setKittaBoth(kitta + 1)}>
+                <button type="button" className="kitta-btn" aria-label="Increase kitta" onClick={() => setKittaBoth(clampKitta(kitta + kittaStep))}>
                     <PlusIcon />
                 </button>
                 <div className="kitta-quick">
-                    {[10, 20, 50].map((n) => (
+                    {quickKitta.map((n) => (
                         <button type="button" key={n} aria-pressed={kitta === n} onClick={() => setKittaBoth(n)}>{n}</button>
                     ))}
                 </div>
@@ -1239,11 +1324,13 @@ const IPOApply = () => {
                                     {renderKitta()}
                                 </fieldset>
                                 {inJob ? renderProgress() : renderAccounts()}
-                                {renderUpcomingCard()}
                             </div>
 
-                            {/* desktop summary */}
-                            <aside className="ipo-summary">{renderPanel()}</aside>
+                            <div className="ipo-sidebar">
+                                {/* desktop summary */}
+                                <aside className="ipo-summary">{renderPanel()}</aside>
+                                {renderUpcomingCard()}
+                            </div>
 
                             {/* mobile bar */}
                             <div className={`ipo-sticky-bar view-${view}`}>

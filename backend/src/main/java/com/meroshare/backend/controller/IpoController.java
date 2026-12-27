@@ -5,6 +5,7 @@ import com.meroshare.backend.dto.IpoApplyJobSnapshotResponse;
 import com.meroshare.backend.dto.IpoApplyJobStartResponse;
 import com.meroshare.backend.dto.IpoApplicationResponse;
 import com.meroshare.backend.dto.IpoApplyResult;
+import com.meroshare.backend.dto.IpoIssueDetails;
 import com.meroshare.backend.service.IpoService;
 import com.meroshare.backend.service.IpoApplyJobService;
 import com.meroshare.backend.dto.CdscSummaryDto;
@@ -46,6 +47,14 @@ public class IpoController {
     public ResponseEntity<List> getOpenIpos(
             @AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(ipoService.getOpenIpos(userDetails.getUsername()));
+    }
+
+    @GetMapping("/{shareId}/details")
+    public ResponseEntity<IpoIssueDetails> getIpoDetails(
+            @PathVariable String shareId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        IpoIssueDetails details = ipoService.getIpoDetails(userDetails.getUsername(), shareId);
+        return details == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(details);
     }
 
     @PostMapping("/apply")

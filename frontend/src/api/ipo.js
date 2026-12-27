@@ -4,6 +4,8 @@ import { getToken } from "./tokenStore";
 export const getAppliedCompaniesApi = () => client.get("/ipo/applied-companies");
 export const getPublicShareListApi = () => client.get("/ipo/shares");
 export const getOpenIposApi = () => client.get("/ipo/open");
+export const getIpoDetailsApi = (shareId) =>
+  client.get(`/ipo/${encodeURIComponent(shareId)}/details`);
 export const applyIpoApi = (data) => client.post("/ipo/apply", {
   shareId:     String(data.shareId),
   companyName: data.companyName,

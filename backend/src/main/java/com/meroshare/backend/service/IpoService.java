@@ -4,11 +4,13 @@ import com.meroshare.backend.dto.IpoApplyRequest;
 import com.meroshare.backend.dto.IpoApplyProgressEvent;
 import com.meroshare.backend.dto.IpoApplyResult;
 import com.meroshare.backend.dto.IpoApplicationResponse;
+import com.meroshare.backend.dto.IpoIssueDetails;
 import com.meroshare.backend.entity.AppUser;
 import com.meroshare.backend.entity.IpoApplication;
 import com.meroshare.backend.entity.MeroshareAccount;
 import com.meroshare.backend.entity.CdscResultCache;
 import com.meroshare.backend.exception.FastRuntimeException;
+import com.meroshare.backend.exception.UserInputException;
 import com.meroshare.backend.repository.AppUserRepository;
 import com.meroshare.backend.repository.IpoApplicationRepository;
 import com.meroshare.backend.repository.MeroshareAccountRepository;
@@ -17,6 +19,7 @@ import com.meroshare.backend.security.EncryptionUtil;
 import com.meroshare.backend.dto.CdscSummaryDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +46,12 @@ public class IpoService {
     private final EncryptionUtil encryptionUtil;
     private final IpoApplicationStore store;
     private final Random random = new Random();
+
+    @Value("${ipo.kitta.validation.enabled:true}")
+    private boolean kittaValidationEnabled = true;
+
+    @Value("${ipo.kitta.enforce-multiple:true}")
+    private boolean kittaEnforceMultiple = true;
 
     private static final DateTimeFormatter APPLIED_DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
@@ -120,6 +129,59 @@ public class IpoService {
         return result;
     }
 
+    public IpoIssueDetails getIpoDetails(String username, String shareId) {
+        int id = parseShareId(shareId);
+        MeroshareAccount account = getFirstAccount(username);
+        String token = loginAccount(account);
+        return meroshareApiService.getIpoDetails(token, id);
+    }
+
+    private int parseShareId(String shareId) {
+        try {
+            return Integer.parseInt(shareId);
+        } catch (NumberFormatException | NullPointerException e) {
+            throw new UserInputException("Share ID is not a valid number");
+        }
+    }
+
+    /*
+     Checks kitta against the issue's own minUnit, maxUnit and multiples
+     of minUnit. If MeroShare details cannot be fetched or look wrong
+     nothing is enforced here and MeroShare stays the final judge, so a
+     failed lookup never blocks an application. Both switches exist so
+     enforcement can be turned off through config if live behaviour
+     differs from the API reference.
+    */
+    public void validateKitta(IpoApplyRequest request, String username) {
+        if (!kittaValidationEnabled) return;
+
+        IpoIssueDetails details;
+        try {
+            details = getIpoDetails(username, request.getShareId());
+        } catch (Exception e) {
+            log.warn("[APPLY] Issue details unavailable for share {}, skipping kitta limits: {}",
+                    request.getShareId(), e.getMessage());
+            return;
+        }
+
+        Integer min = details != null ? details.getMinUnit() : null;
+        if (min == null || min <= 0) return;
+
+        Integer max = details.getMaxUnit();
+        if (max != null && max < min) max = null;
+
+        int kitta = request.getKitta();
+        if (kitta < min) {
+            throw new UserInputException("Minimum kitta for this issue is " + min);
+        }
+        if (max != null && kitta > max) {
+            throw new UserInputException("Maximum kitta for this issue is " + max);
+        }
+        if (kittaEnforceMultiple && kitta % min != 0) {
+            throw new UserInputException("Kitta must be a multiple of " + min + " for this issue");
+        }
+    }
+
     public List<IpoApplyResult> applyForAll(IpoApplyRequest request, String username) {
         AppUser appUser = getAppUser(username);
         List<IpoApplyResult> results = new ArrayList<>();
@@ -136,6 +198,8 @@ public class IpoService {
         if (request.getCompanyName() == null || request.getCompanyName().isBlank()) {
             throw new FastRuntimeException("Company name must not be blank");
         }
+
+        validateKitta(request, username);
 
         for (Long accountId : request.getAccountIds()) {
             if (accountId == null) {
@@ -182,6 +246,7 @@ public class IpoService {
     public void applyForAllStream(IpoApplyRequest request,
                                   String username,
                                   Consumer<IpoApplyProgressEvent> onProgress) {
+        validateKitta(request, username);
         applyForAllStream(request, username, onProgress, () -> true);
     }
 

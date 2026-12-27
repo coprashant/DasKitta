@@ -1,6 +1,7 @@
 .ipo-page .page-title { margin-bottom: 16px; }
 .ipo-layout { display: grid; gap: 14px; align-items: start; }
 .ipo-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ipo-sidebar { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .ipo-head { display: flex; align-items: center; gap: 12px; }
 .ipo-head .ipo-section-label { margin: 0; flex: 1; }
 .ipo-section-label { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
@@ -98,7 +99,8 @@
 
 @media (min-width: 768px) {
   .ipo-layout { grid-template-columns: minmax(0, 1fr) 280px; }
-  .ipo-summary { display: flex; flex-direction: column; gap: 12px; position: sticky; top: calc(var(--nav-h) + 24px); }
+  .ipo-sidebar { position: sticky; top: calc(var(--nav-h) + 24px); }
+  .ipo-summary { display: flex; flex-direction: column; gap: 12px; }
   .ipo-sticky-bar { display: none; }
 }
 @media (min-width: 900px) { .ipo-acc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

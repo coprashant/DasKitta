@@ -2,6 +2,7 @@ package com.meroshare.backend.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meroshare.backend.dto.IpoIssueDetails;
 import com.meroshare.backend.dto.PortfolioResponse;
 import com.meroshare.backend.exception.FastRuntimeException;
 import lombok.Data;
@@ -44,6 +45,23 @@ public class MeroshareApiService {
 
     private final Map<String, CachedToken> tokenCache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ReentrantLock> loginLocks = new ConcurrentHashMap<>();
+
+    private static final long ISSUE_DETAILS_TTL_MS = 10 * 60 * 1000;
+    private static final int ISSUE_DETAILS_CACHE_MAX = 200;
+    private final Map<Integer, CachedIssueDetails> issueDetailsCache = new ConcurrentHashMap<>();
+
+    private static class CachedIssueDetails {
+        final IpoIssueDetails details;
+        final long expiresAt = System.currentTimeMillis() + ISSUE_DETAILS_TTL_MS;
+
+        CachedIssueDetails(IpoIssueDetails details) {
+            this.details = details;
+        }
+
+        boolean isValid() {
+            return System.currentTimeMillis() < expiresAt;
+        }
+    }
 
     private static class CachedToken {
         final String token;
@@ -425,6 +443,84 @@ public class MeroshareApiService {
         p.put("searchRoleViewConstants", "VIEW_APPLICABLE_SHARE");
         p.put("size", 10);
         return p;
+    }
+
+    // limits and price of one issue, cached because they do not change while an issue is open
+    public IpoIssueDetails getIpoDetails(String token, int companyShareId) {
+        CachedIssueDetails cached = issueDetailsCache.get(companyShareId);
+        if (cached != null && cached.isValid()) return cached.details;
+
+        String path = "/active/" + companyShareId;
+        String url = MERO_SHARE_BASE + path;
+
+        IpoIssueDetails details = null;
+        try {
+            String raw = meroShareClient.get().uri(path)
+                    .headers(h -> applyAuth(h, token))
+                    .retrieve().bodyToMono(String.class).timeout(REQUEST_TIMEOUT).block();
+            details = parseIpoDetails(raw, companyShareId);
+        } catch (Exception e) {
+            log.warn("[IPO_DETAILS] WebClient failed {}", e.getMessage());
+        }
+
+        if (details == null) {
+            try {
+                details = parseIpoDetails(curlClient.get(url, token), companyShareId);
+            } catch (Exception e) {
+                log.warn("[IPO_DETAILS] curl failed {}", e.getMessage());
+            }
+        }
+
+        if (details != null) {
+            if (issueDetailsCache.size() >= ISSUE_DETAILS_CACHE_MAX) issueDetailsCache.clear();
+            issueDetailsCache.put(companyShareId, new CachedIssueDetails(details));
+        }
+        return details;
+    }
+
+    private IpoIssueDetails parseIpoDetails(String raw, int companyShareId) {
+        if (raw == null || raw.isBlank() || isHtml(raw)) {
+            log.warn("[IPO_DETAILS] empty or HTML response for {}", companyShareId);
+            return null;
+        }
+        try {
+            JsonNode n = objectMapper.readTree(raw);
+            if (n == null || !n.isObject() || !n.has("minUnit")) {
+                log.warn("[IPO_DETAILS] Unrecognised shape for {} {}", companyShareId, snippet(raw));
+                return null;
+            }
+            // public issue data only, logged so the live shape can be checked against the API reference
+            log.info("[IPO_DETAILS] raw response for {} {}", companyShareId,
+                    raw.substring(0, Math.min(1000, raw.length())).replaceAll("\\s+", " "));
+            return IpoIssueDetails.builder()
+                    .companyShareId(String.valueOf(companyShareId))
+                    .minUnit(positiveInt(n, "minUnit"))
+                    .maxUnit(positiveInt(n, "maxUnit"))
+                    .sharePerUnit(positiveDouble(n, "sharePerUnit"))
+                    .shareValue(positiveDouble(n, "shareValue"))
+                    .shareTypeName(getText(n, "shareTypeName"))
+                    .shareGroupName(getText(n, "shareGroupName"))
+                    .build();
+        } catch (Exception e) {
+            log.warn("[IPO_DETAILS] Parse error {}", e.getMessage());
+            return null;
+        }
+    }
+
+    // numbers may come as 10 or 10.0, anything missing or not positive becomes null
+    private Integer positiveInt(JsonNode n, String field) {
+        JsonNode f = n.get(field);
+        if (f == null || !f.isNumber()) return null;
+        double v = f.asDouble();
+        if (v <= 0 || v != Math.rint(v) || v > Integer.MAX_VALUE) return null;
+        return (int) v;
+    }
+
+    private Double positiveDouble(JsonNode n, String field) {
+        JsonNode f = n.get(field);
+        if (f == null || !f.isNumber()) return null;
+        double v = f.asDouble();
+        return v > 0 && Double.isFinite(v) ? v : null;
     }
 
     public List<Map> getApplicationHistory(String token) {

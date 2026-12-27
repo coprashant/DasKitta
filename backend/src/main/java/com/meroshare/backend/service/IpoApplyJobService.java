@@ -41,6 +41,9 @@ public class IpoApplyJobService {
     private final Map<String, JobState> jobs = new ConcurrentHashMap<>();
 
     public IpoApplyJobStartResponse startJob(IpoApplyRequest request, String username) {
+        // reject before queueing so the user sees the reason instead of a silently failed job
+        ipoService.validateKitta(request, username);
+
         String jobId = UUID.randomUUID().toString();
 
         List<AccountState> seeded = new ArrayList<>();
