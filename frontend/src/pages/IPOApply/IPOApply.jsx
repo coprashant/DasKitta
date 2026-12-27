@@ -22,22 +22,28 @@ import toast from "react-hot-toast";
 import ipoData from "../../ipo_data.json";
 import { bsToAd, nowNepal } from "../../dateUtils";
 import SEO from "../../seo/SEO.jsx";
-import BulkApplyProgress from "../../components/BulkApplyProgress/BulkApplyProgress.jsx";
 import { useNotifications } from "../../hooks/useNotifications";
 import "./IPOApply.css";
 
-const STATUS_BADGE_MAP = {
-    SUCCESS: "badge-success",
-    FAILED: "badge-danger",
-    CANCELLED: "badge-warning",
-    APPLYING: "badge-warning",
-    ALREADY_APPLIED: "badge-danger",
-    PENDING: "badge-muted",
+const ACTIVE_APPLY_JOB_KEY = "ipo_apply_active_job";
+const ACTIVE_APPLY_INFO_KEY = "ipo_apply_active_job_info";
+
+const ROW_STATUS = {
+    PENDING: ["Pending", "pending"],
+    APPLYING: ["Applying", "applying"],
+    SUCCESS: ["Success", "success"],
+    FAILED: ["Failed", "failed"],
+    CANCELLED: ["Cancelled", "cancelled"],
+    ALREADY_APPLIED: ["Already applied", "cancelled"],
 };
 
-const ACTIVE_APPLY_JOB_KEY = "ipo_apply_active_job";
-
-const statusBadge = (s) => STATUS_BADGE_MAP[s] || "badge-muted";
+const readJobInfo = () => {
+    try {
+        return JSON.parse(localStorage.getItem(ACTIVE_APPLY_INFO_KEY));
+    } catch {
+        return null;
+    }
+};
 
 const resolveErrorMessage = (error, fallback) => {
     if (!error?.response) {
@@ -199,7 +205,8 @@ const IPOApply = () => {
     const [accountsError, setAccountsError] = useState(null);
     const [applying, setApplying] = useState(false);
     const [results, setResults] = useState([]);
-    const [progressOpen, setProgressOpen] = useState(false);
+    const [jobInfo, setJobInfo] = useState(readJobInfo);
+    const accountsRef = useRef(null);
     const [progressDone, setProgressDone] = useState(false);
     const [reconnecting, setReconnecting] = useState(false);
     const [cancelling, setCancelling] = useState(false);
@@ -215,7 +222,6 @@ const IPOApply = () => {
     const [showOthers, setShowOthers] = useState(false);
     const [accountSearch, setAccountSearch] = useState("");
     const [searchOpen, setSearchOpen] = useState(false);
-    const searchInputRef = useRef(null);
     const progressSeqRef = useRef(0);
     const applyingRef = useRef(false);
     const activeJobRef = useRef(null);
@@ -380,11 +386,8 @@ const IPOApply = () => {
 
     useEffect(() => {
         activeJobRef.current = activeJobId;
-        if (activeJobId) {
-            localStorage.setItem(ACTIVE_APPLY_JOB_KEY, activeJobId);
-        } else {
-            localStorage.removeItem(ACTIVE_APPLY_JOB_KEY);
-        }
+        // only save here so a reload can resume
+        if (activeJobId) localStorage.setItem(ACTIVE_APPLY_JOB_KEY, activeJobId);
     }, [activeJobId]);
 
 
@@ -410,7 +413,6 @@ const IPOApply = () => {
                 if (!snap?.completed) {
                     setApplying(true);
                     applyingRef.current = true;
-                    setProgressOpen(true);
                     await attachJobStream(stored, Number(snap.lastSequence || 0), 0);
                 }
             } catch {
@@ -557,11 +559,6 @@ const IPOApply = () => {
         setResults([]);
     }, []);
 
-    const openSearch = useCallback(() => {
-        setSearchOpen(true);
-        setTimeout(() => searchInputRef.current?.focus(), 50);
-    }, []);
-
     const closeSearch = useCallback(() => {
         setSearchOpen(false);
         setAccountSearch("");
@@ -586,7 +583,6 @@ const IPOApply = () => {
         setReconnecting(false);
         setCancelling(false);
         setProgressDone(false);
-        setProgressOpen(true);
         progressSeqRef.current = 0;
 
         const seeded = selectedAccounts.map((id) => {
@@ -599,6 +595,16 @@ const IPOApply = () => {
                 message: "Queued",
             };
         });
+
+        const info = { name: selectedIpo.companyName || selectedIpo.scrip, kitta: normalizedKitta };
+        setJobInfo(info);
+        localStorage.setItem(ACTIVE_APPLY_INFO_KEY, JSON.stringify(info));
+        closeSearch();
+
+        // bring progress into view on phones
+        if (window.matchMedia("(max-width: 767px)").matches) {
+            requestAnimationFrame(() => accountsRef.current?.scrollIntoView({ behavior: "smooth" }));
+        }
 
         setResults(seeded);
         setProgressSummary({
@@ -627,14 +633,17 @@ const IPOApply = () => {
         } catch (err) {
             if (!mountedRef.current) return;
             toast.error(resolveErrorMessage(err, "Apply failed"));
-            setProgressDone(true);
+            // nothing started so return to the form
+            setResults([]);
+            setProgressDone(false);
             setApplying(false);
             setCancelling(false);
             applyingRef.current = false;
+            localStorage.removeItem(ACTIVE_APPLY_JOB_KEY);
             setActiveJobId(null);
             activeJobRef.current = null;
         }
-    }, [selectedIpo, selectedAccounts, kitta, accounts, attachJobStream]);
+    }, [selectedIpo, selectedAccounts, kitta, accounts, attachJobStream, closeSearch]);
 
     const handleApply = useCallback(() => {
         const normalizedKitta = Number(kitta);
@@ -651,8 +660,9 @@ const IPOApply = () => {
             return;
         }
         if (applyingRef.current) return;
+        closeSearch();
         setConfirmOpen(true);
-    }, [kitta, selectedIpo, selectedAccounts.length]);
+    }, [kitta, selectedIpo, selectedAccounts.length, closeSearch]);
 
     const handleRetryFailed = useCallback(async () => {
         if (!activeJobId || applyingRef.current) return;
@@ -663,7 +673,6 @@ const IPOApply = () => {
             setReconnecting(false);
             setCancelling(false);
             setProgressDone(false);
-            setProgressOpen(true);
             progressSeqRef.current = 0;
 
             const retry = await retryFailedApplyJobApi(activeJobId);
@@ -717,24 +726,117 @@ const IPOApply = () => {
         [selectedIpo, selectedAccounts.length, applying, progressDone, activeJobId]
     );
 
-    const renderApplyBtn = (extraClass = "") => (
-        <button
-            type="button"
-            className={`ipo-apply-btn${canApply ? "" : " disabled"} ${extraClass}`.trim()}
-            onClick={handleApply}
-            disabled={!canApply}
-        >
-            {applying ? (
-                <>
-                    <SpinnerIcon /> Applying…
-                </>
-            ) : (
-                `Apply to ${selectedAccounts.length} account${
-                    selectedAccounts.length !== 1 ? "s" : ""
-                }`
-            )}
+    const inJob = applying || results.length > 0;
+    let view = confirmOpen ? "confirm" : "choose";
+    if (inJob) view = progressDone ? "done" : applying ? "apply" : "lost";
+
+    const countLabel = (n) => `${n} account${n !== 1 ? "s" : ""}`;
+    const plural = countLabel(selectedAccounts.length);
+    const totalKitta = kitta * selectedAccounts.length;
+    const ipoName = selectedIpo?.companyName || selectedIpo?.scrip;
+
+    const { totalCount, processedCount, successCount, failedCount, cancelledCount } = progressSummary;
+    const doneText = `${processedCount} of ${totalCount} done`;
+    const resultText = [
+        `${successCount} successful`,
+        `${failedCount} failed`,
+        cancelledCount > 0 ? `${cancelledCount} cancelled` : null,
+    ].filter(Boolean).join(", ");
+
+    const panelTitle = {
+        choose: "Your application",
+        confirm: "Review application",
+        apply: cancelling ? "Cancelling remaining" : reconnecting ? "Reconnecting" : "Applying",
+        lost: "Connection lost",
+        done: "Completed",
+    }[view];
+
+    // label explains why the button is off
+    const applyLabel = () => {
+        if (!selectedIpo) return "Choose an IPO";
+        if (!selectedAccounts.length) return "Select accounts";
+        if (!canApply) return "Application pending";
+        return "Review application";
+    };
+
+    const renderApplyBtn = (label) => (
+        <button type="button" className="ipo-apply-btn" onClick={handleApply} disabled={!canApply}>
+            {label}
         </button>
     );
+
+    const finishJob = () => {
+        streamAbortRef.current?.abort();
+        activeJobRef.current = null;
+        localStorage.removeItem(ACTIVE_APPLY_JOB_KEY);
+        localStorage.removeItem(ACTIVE_APPLY_INFO_KEY);
+        setActiveJobId(null);
+        setJobInfo(null);
+        setResults([]);
+        setProgressDone(false);
+        setSelectedAccounts([]);
+    };
+
+    const renderActions = () => {
+        if (view === "choose") return renderApplyBtn(applyLabel());
+        if (view === "confirm") {
+            return (
+                <div className="ipo-actions">
+                    <button type="button" className="ipo-apply-btn" onClick={submitApply} disabled={!canApply}>
+                        Apply for {plural}
+                    </button>
+                    <button type="button" className="ipo-alt-btn" onClick={() => setConfirmOpen(false)}>Back</button>
+                </div>
+            );
+        }
+        if (view === "apply") {
+            return (
+                <div className="ipo-actions">
+                    <button type="button" className="ipo-alt-btn danger" onClick={handleCancelRemaining} disabled={cancelling || !activeJobId}>
+                        {cancelling ? "Cancelling" : "Cancel remaining"}
+                    </button>
+                </div>
+            );
+        }
+        if (view === "lost") {
+            return (
+                <div className="ipo-actions">
+                    <button type="button" className="ipo-apply-btn" onClick={handleResumeProgress}>Resume</button>
+                </div>
+            );
+        }
+        return (
+            <div className="ipo-actions">
+                {failedCount > 0 && activeJobId && (
+                    <button type="button" className="ipo-apply-btn" onClick={handleRetryFailed}>Retry failed</button>
+                )}
+                <button type="button" className="ipo-alt-btn" onClick={finishJob}>Done</button>
+            </div>
+        );
+    };
+
+    const renderPanel = () => {
+        const shownKitta = inJob ? jobInfo?.kitta : kitta;
+        const shownCount = inJob ? totalCount : selectedAccounts.length;
+        return (
+            <>
+                <h2 className="ipo-section-label">{panelTitle}</h2>
+                <div className="ipo-lines">
+                    <div className="ipo-line"><span>IPO</span><strong>{(inJob ? jobInfo?.name : ipoName) || (inJob ? "Selected IPO" : "Not chosen")}</strong></div>
+                    <div className="ipo-line"><span>Kitta per account</span><strong>{shownKitta ?? "-"}</strong></div>
+                    <div className="ipo-line"><span>Accounts</span><strong>{shownCount}</strong></div>
+                    <div className="ipo-line ipo-total"><span>Total kitta</span><strong>{shownKitta ? shownKitta * shownCount : "-"}</strong></div>
+                </div>
+                {inJob && <p className="ipo-panel-status">{view === "done" ? resultText : doneText}</p>}
+                {renderActions()}
+                {(view === "choose" || view === "confirm") && (
+                    <span className="ipo-hint ipo-summary-note">
+                        {view === "confirm" ? "Check the selected accounts before applying" : ""}
+                    </span>
+                )}
+            </>
+        );
+    };
 
     const renderIpoItem = (ipo) => {
         if (!ipo) return null;
@@ -752,7 +854,7 @@ const IPOApply = () => {
                 <div className="ipo-item-body">
                     <div className="ipo-name-row">
                         <p className="ipo-name">{ipo.companyName}</p>
-                        {countdown && <span className="ipo-countdown-badge">{countdown}</span>}
+                        {countdown && <span className="ipo-countdown-badge">Closes in {countdown}</span>}
                     </div>
                     <p className="ipo-meta">
                         {ipo.scrip} · ID {ipo.companyShareId}
@@ -765,163 +867,164 @@ const IPOApply = () => {
         );
     };
 
-    const renderAccountsCard = () => (
-        <div className="card anim-fade-up" style={{ animationDelay: "0.12s" }}>
-            <div className="ipo-accounts-head">
-                <span className="ipo-section-label ipo-section-label--inline">Accounts</span>
+    const setKittaBoth = (value) => {
+        setKitta(value);
+        setKittaInput(String(value));
+    };
 
-                {!accountsError && accounts.length > 3 && (
-                    <div className={`ipo-search-inline${searchOpen ? " open" : ""}`}>
-                        {searchOpen ? (
-                            <>
-                                <input
-                                    ref={searchInputRef}
-                                    type="text"
-                                    className="ipo-search-inline-input"
-                                    placeholder="Search…"
-                                    value={accountSearch}
-                                    onChange={(e) => setAccountSearch(e.target.value)}
-                                />
-                                <button type="button" className="ipo-search-inline-close" onClick={closeSearch}>
-                                    <ClearIcon />
-                                </button>
-                            </>
-                        ) : (
-                            <button
-                                className="ipo-search-inline-trigger"
-                                onClick={openSearch}
-                                aria-label="Search accounts"
-                            >
-                                <SearchIcon />
-                            </button>
-                        )}
-                    </div>
+    const renderProgress = () => {
+        const rows = progressDone
+            ? [...results].sort((a, b) => (b.status === "FAILED") - (a.status === "FAILED"))
+            : results;
+        const percent = totalCount > 0 ? Math.min(100, (processedCount / totalCount) * 100) : 0;
+        return (
+            <section className="ipo-section ipo-progress" ref={accountsRef}>
+                <div className="ipo-head">
+                    <h2 className="ipo-section-label">Accounts</h2>
+                    <span className="ipo-hint" aria-live="polite">{progressDone ? resultText : doneText}</span>
+                </div>
+                <div className="ipo-track"><div style={{ width: `${percent}%` }} /></div>
+                <div className="ipo-acc-list">
+                    {rows.map((row, index) => {
+                        const [label, tone] = ROW_STATUS[row.status] || ROW_STATUS.PENDING;
+                        const showMessage = row.message && !["Applying", "Queued"].includes(row.message);
+                        return (
+                            <div key={`${row.accountId ?? row.username}_${index}`} className="ipo-acc-row">
+                                <span className="ipo-acc-info">
+                                    <span className="ipo-name">{row.fullName || row.username || "Account"}</span>
+                                    <span className="ipo-meta">{row.username}</span>
+                                    {showMessage && <span className="ipo-meta">{row.message}</span>}
+                                </span>
+                                <span className={`ipo-status ${tone}`}>
+                                    {row.status === "APPLYING" && <SpinnerIcon />}
+                                    {label}
+                                </span>
+                            </div>
+                        );
+                    })}
+                </div>
+            </section>
+        );
+    };
+
+    const renderAccounts = () => (
+        <section className="ipo-section">
+            <div className="ipo-head">
+                <h2 className="ipo-section-label">Accounts</h2>
+                {accounts.length > 0 && <span className="ipo-hint">{selectedAccounts.length} of {accounts.length} selected</span>}
+                {view === "choose" && !accountsError && accounts.length > 3 && (
+                    <button
+                        type="button"
+                        className="ipo-icon-btn"
+                        aria-label="Search accounts"
+                        aria-expanded={searchOpen}
+                        onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+                    >
+                        <SearchIcon />
+                    </button>
                 )}
-
-                {!accountsError && !searchOpen && filteredAccounts.length > 0 && (
-                    <button type="button" className="ipo-sel-all" onClick={selectAll}>
+                {view === "choose" && !accountsError && filteredAccounts.length > 0 && (
+                    <button type="button" className="ipo-link" onClick={selectAll}>
                         {allVisibleSelected ? "Deselect all" : "Select all"}
                     </button>
                 )}
             </div>
 
-            <div className="ipo-acc-list">
-                {accountsError ? (
-                    <div className="empty-state">
-                        <p style={{ color: "var(--danger)" }}>{accountsError}</p>
-                        <button
-                            type="button"
-                            className="btn btn-secondary"
-                            disabled={retryingAccounts}
-                            onClick={async () => {
-                                setRetryingAccounts(true);
-                                try { await fetchAccounts(); } finally { setRetryingAccounts(false); }
-                            }}
-                        >
-                            {retryingAccounts ? "Retrying..." : "Retry"}
-                        </button>
-                    </div>
-                ) : filteredAccounts.length === 0 ? (
-                    <div className="empty-state">
-                        <p>
-                            {accounts.length === 0
-                                ? "No accounts connected."
-                                : "No accounts match your search."}
-                        </p>
-                    </div>
-                ) : (
-                    filteredAccounts.map((acc) => {
+            {searchOpen && !accountsError && (
+                <div className="ipo-search">
+                    <input
+                        type="text"
+                        autoFocus
+                        placeholder="Search accounts"
+                        aria-label="Search accounts"
+                        value={accountSearch}
+                        onChange={(e) => setAccountSearch(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }}
+                    />
+                    <button type="button" className="ipo-icon-btn" aria-label="Close search" onClick={closeSearch}>
+                        <ClearIcon />
+                    </button>
+                </div>
+            )}
+
+            {accountsError ? (
+                <div className="empty-state">
+                    <p style={{ color: "var(--danger)" }}>{accountsError}</p>
+                    <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={retryingAccounts}
+                        onClick={async () => {
+                            setRetryingAccounts(true);
+                            try { await fetchAccounts(); } finally { setRetryingAccounts(false); }
+                        }}
+                    >
+                        {retryingAccounts ? "Retrying..." : "Retry"}
+                    </button>
+                </div>
+            ) : filteredAccounts.length === 0 ? (
+                <div className="empty-state">
+                    <p>{accounts.length === 0 ? "No accounts connected." : "No accounts match your search."}</p>
+                </div>
+            ) : (
+                <div className="ipo-acc-list">
+                    {filteredAccounts.filter((a) => view === "choose" || selectedAccounts.includes(a.id)).map((acc) => {
                         const on = selectedAccounts.includes(acc.id);
                         return (
-                            <button
-                                type="button"
-                                key={acc.id}
-                                className={`ipo-acc-row${on ? " on" : ""}`}
-                                onClick={() => toggleAccount(acc.id)}
-                                aria-pressed={on}
-                            >
-                                <div className={`ipo-checkbox${on ? " on" : ""}`}>
-                                    {on && <CheckIcon />}
-                                </div>
-                                <div className="ipo-acc-info">
-                                    <p className="ipo-acc-name">{acc.fullName}</p>
-                                    <p className="ipo-acc-meta">
-                                        {acc.username}
-                                        {acc.dpCode ? ` · DP ${acc.dpCode}` : ""}
-                                    </p>
-                                </div>
+                            <button type="button" key={acc.id} className="ipo-acc-row" onClick={() => toggleAccount(acc.id)} disabled={view === "confirm"} aria-pressed={on}>
+                                <span className={`ipo-checkbox${on ? " on" : ""}`}>{on && <CheckIcon />}</span>
+                                <span className="ipo-acc-info">
+                                    <span className="ipo-name">{acc.fullName}</span>
+                                    <span className="ipo-meta">{acc.username}{acc.dpCode ? ` · DP ${acc.dpCode}` : ""}</span>
+                                </span>
                             </button>
                         );
-                    })
-                )}
-            </div>
-        </div>
+                    })}
+                </div>
+            )}
+        </section>
     );
 
-    const renderKittaCard = () => (
-        <div className="card ipo-kitta-card anim-fade-up" style={{ animationDelay: "0.07s" }}>
-            <div className="ipo-section-label">Kitta to apply</div>
+    const renderKitta = () => (
+        <section className="ipo-section">
+            <div className="ipo-head">
+                <h2 className="ipo-section-label">Kitta</h2>
+                <span className="ipo-hint">Minimum 10</span>
+            </div>
             <div className="kitta-row">
-                <button
-                    type="button"
-                    className="kitta-btn"
-                    aria-label="Decrease kitta"
-                    onClick={() => {
-                        const next = Math.max(10, kitta - 1);
-                        setKitta(next);
-                        setKittaInput(String(next));
-                    }}
-                >
+                <button type="button" className="kitta-btn" aria-label="Decrease kitta" onClick={() => setKittaBoth(Math.max(10, kitta - 1))}>
                     <MinusIcon />
                 </button>
-                <div className="kitta-display">
-                    <input
-                        type="number"
-                        className="kitta-input"
-                        value={kittaInput}
-                        min={10}
-                        inputMode="numeric"
-                        aria-label="Kitta to apply"
-                        onChange={(e) => {
-                            const value = e.target.value;
-                            if (!/^\d*$/.test(value)) return;
-                            setKittaInput(value);
-                            if (value === "") {
-                                setKitta(0);
-                                return;
-                            }
-                            const parsed = Number(value);
-                            setKitta(Number.isInteger(parsed) ? parsed : 0);
-                        }}
-                        onBlur={() => {
-                            const parsed = Number(kittaInput);
-                            const next = Number.isInteger(parsed) && parsed >= 10 ? parsed : 10;
-                            setKitta(next);
-                            setKittaInput(String(next));
-                        }}
-                    />
-                    <span className="kitta-unit">kitta</span>
-                </div>
-                <button
-                    type="button"
-                    className="kitta-btn"
-                    aria-label="Increase kitta"
-                    onClick={() => {
-                        const next = kitta + 1;
-                        setKitta(next);
-                        setKittaInput(String(next));
+                <input
+                    type="text"
+                    inputMode="numeric"
+                    className="kitta-input"
+                    aria-label="Kitta to apply"
+                    value={kittaInput}
+                    onChange={(e) => {
+                        const value = e.target.value;
+                        if (!/^\d*$/.test(value)) return;
+                        setKittaInput(value);
+                        setKitta(Number(value));
                     }}
-                >
+                    onBlur={() => setKittaBoth(Math.max(10, Number(kittaInput) || 10))}
+                />
+                <button type="button" className="kitta-btn" aria-label="Increase kitta" onClick={() => setKittaBoth(kitta + 1)}>
                     <PlusIcon />
                 </button>
+                <div className="kitta-quick">
+                    {[10, 20, 50].map((n) => (
+                        <button type="button" key={n} aria-pressed={kitta === n} onClick={() => setKittaBoth(n)}>{n}</button>
+                    ))}
+                </div>
             </div>
-        </div>
+        </section>
     );
 
     const renderUpcomingCard = () => {
         if (upcomingIpos.length === 0) return null;
         return (
-            <div className="card ipo-upcoming-card anim-fade-up" style={{ animationDelay: "0.18s" }}>
+            <div className="ipo-section" style={{ animationDelay: "0.18s" }}>
                 <div className="ipo-section-label">Upcoming IPOs</div>
                 <div className="ipo-upcoming-list">
                     {upcomingIpos.map((ipo) => (
@@ -1023,32 +1126,54 @@ const IPOApply = () => {
         );
     };
 
+    // placeholders match the loaded layout
+    const bone = (width, height, extra) => <span className="skeleton" style={{ width, height, ...extra }} />;
+
+    const skelRows = (count) => Array.from({ length: count }, (_, i) => (
+        <div key={i} className="ipo-skel-row">
+            {bone(18, 18, { flexShrink: 0 })}
+            <span className="ipo-skel-lines">{bone("60%", 12)}{bone("38%", 10)}</span>
+        </div>
+    ));
+
+    const renderSkeleton = () => (
+        <div className="ipo-layout" aria-busy="true">
+            <span className="sr-only" role="status">Loading</span>
+            <div className="ipo-main" aria-hidden="true">
+                <section className="ipo-section">
+                    {bone(96, 16)}
+                    {bone(120, 10)}
+                    {skelRows(2)}
+                </section>
+                <section className="ipo-section">
+                    {bone(48, 16)}
+                    <div className="kitta-row">{bone(44, 44)}{bone(72, 44)}{bone(44, 44)}<div className="kitta-quick">{bone(148, 44, { width: "100%" })}</div></div>
+                </section>
+                <section className="ipo-section">
+                    {bone(80, 16)}
+                    <div className="ipo-acc-list">{skelRows(4)}</div>
+                </section>
+            </div>
+            <aside className="ipo-summary" aria-hidden="true">
+                {bone(130, 16)}
+                {[1, 2, 3, 4].map((n) => <div key={n} className="ipo-line">{bone(90, 12)}{bone(56, 12)}</div>)}
+                {bone("100%", 48)}
+                {bone(190, 10, { alignSelf: "center" })}
+            </aside>
+            <div className="ipo-sticky-bar" aria-hidden="true">
+                <span className="ipo-skel-lines">{bone(64, 12)}{bone(110, 10)}</span>
+                {bone(120, 48)}
+            </div>
+        </div>
+    );
+
+    const retryIpos = async () => {
+        setRetryingIpos(true);
+        try { await fetchIpos(); } finally { setRetryingIpos(false); }
+    };
+
     return (
         <>
-            {confirmOpen && (
-                <div className="ipo-confirm-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setConfirmOpen(false); }}>
-                    <div className="ipo-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="ipo-confirm-title">
-                        <div className="ipo-confirm-head">
-                            <div>
-                                <p className="ipo-confirm-eyebrow">Confirm application</p>
-                                <h2 id="ipo-confirm-title">{selectedIpo?.companyName || selectedIpo?.scrip || "IPO"}</h2>
-                            </div>
-                            <button type="button" className="ipo-confirm-close" onClick={() => setConfirmOpen(false)} aria-label="Close confirmation">
-                                <ClearIcon />
-                            </button>
-                        </div>
-                        <p className="ipo-confirm-copy">Apply {kitta} kitta to {selectedAccounts.length} account{selectedAccounts.length !== 1 ? "s" : ""}?</p>
-                        <div className="ipo-confirm-summary">
-                            <span>Total kitta</span>
-                            <strong>{kitta * selectedAccounts.length}</strong>
-                        </div>
-                        <div className="ipo-confirm-actions">
-                            <button type="button" className="btn btn-secondary" onClick={() => setConfirmOpen(false)}>Cancel</button>
-                            <button type="button" className="ipo-apply-btn" onClick={submitApply}>Confirm and apply</button>
-                        </div>
-                    </div>
-                </div>
-            )}
             <Layout>
                 <SEO
                     title="Apply for IPOs"
@@ -1057,156 +1182,53 @@ const IPOApply = () => {
                     noindex={true}
                 />
                 <div className="page ipo-page">
-                    <h1 className="page-title">IPO Application</h1>
-                    <p className="page-subtitle">Select an offering and accounts to apply in one step.</p>
+                    <h1 className="page-title">Apply for IPO</h1>
 
                     {loading ? (
-                        <div className="ipo-layout">
-                            <div className="ipo-col">
-                                <div className="card">
-                                    <div className="ipo-section-label">Open IPOs</div>
-                                    {[1, 2, 3].map((k) => (
-                                        <div key={k} className="ipo-skel-row">
-                                            <div
-                                                className="skeleton"
-                                                style={{ height: 13, width: "58%", marginBottom: 6 }}
-                                            />
-                                            <div className="skeleton" style={{ height: 10, width: "32%" }} />
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                            <div className="ipo-col">
-                                <div className="card">
-                                    <div className="ipo-section-label">Select Accounts</div>
-                                </div>
-                            </div>
-                        </div>
+                        renderSkeleton()
                     ) : (
-                        <>
-                            <div className="ipo-layout">
-                                <div className="ipo-col">
-                                    <div className="card anim-fade-up">
-                                        <div className="ipo-section-label">Open IPOs</div>
+                        <div className="ipo-layout">
+                            <div className="ipo-main">
+                                {/* locked while reviewing or applying */}
+                                <fieldset className="ipo-lock" disabled={view !== "choose"}>
+                                    <section className="ipo-section">
+                                        <h2 className="ipo-section-label">Choose IPO</h2>
                                         {ipoError ? (
                                             <div className="empty-state">
                                                 <p style={{ color: "var(--danger)" }}>{ipoError}</p>
-                                                <button
-                                                    type="button"
-                                                    className="btn btn-secondary"
-                                                    disabled={retryingIpos}
-                                                    onClick={async () => {
-                                                        setRetryingIpos(true);
-                                                        try { await fetchIpos(); } finally { setRetryingIpos(false); }
-                                                    }}
-                                                >
+                                                <button type="button" className="btn btn-secondary" disabled={retryingIpos} onClick={retryIpos}>
                                                     {retryingIpos ? "Retrying..." : "Retry"}
                                                 </button>
-                                            </div>
-                                        ) : ipos.length === 0 ? (
-                                            <div className="empty-state">
-                                                <p>No IPOs are currently open.</p>
                                             </div>
                                         ) : (
                                             <div className="ipo-list">{renderIpoList()}</div>
                                         )}
-                                    </div>
+                                    </section>
+                                    {renderKitta()}
+                                </fieldset>
+                                {inJob ? renderProgress() : renderAccounts()}
+                                {renderUpcomingCard()}
+                            </div>
 
-                                    <div className="ipo-desktop-only">{renderKittaCard()}</div>
-                                    <div className="ipo-desktop-only">{renderUpcomingCard()}</div>
-                                </div>
+                            {/* desktop summary */}
+                            <aside className="ipo-summary">{renderPanel()}</aside>
 
-                                <div className="ipo-col">
-                                    <div className="ipo-accounts-wrapper">{renderAccountsCard()}</div>
-
-                                    <div className="ipo-mobile-only">{renderKittaCard()}</div>
-                                    <div className="ipo-mobile-only">{renderUpcomingCard()}</div>
-
-                                    <div className="ipo-desktop-summary">
-                                        <span>{selectedAccounts.length} account{selectedAccounts.length !== 1 ? "s" : ""}</span>
-                                        <span>{kitta > 0 ? `${kitta * selectedAccounts.length} total kitta` : "Enter kitta"}</span>
-                                        {selectedIpo?.scrip && <span>{selectedIpo.scrip}</span>}
-                                    </div>
-                                    <div className="ipo-desktop-apply">{renderApplyBtn()}</div>
-
-                                    {!progressOpen && (applying || results.length > 0) && (
-                                        <button
-                                            type="button"
-                                            className="ipo-progress-reopen"
-                                            onClick={() => setProgressOpen(true)}
-                                        >
-                                            Show progress
-                                        </button>
-                                    )}
-
-                                    {results.length > 0 && (
-                                        <div className="card anim-fade-up">
-                                            <div className="ipo-section-label">Results</div>
-                                            <div className="ipo-results-list">
-                                                {results.map((r, i) => (
-                                                    <div
-                                                        className="ipo-result-row"
-                                                        key={r?.accountId ?? `${r?.username ?? "user"}_${i}`}
-                                                    >
-                                                        <div>
-                                                            <p className="ipo-result-name">
-                                                                {r?.fullName || r?.username || "Account"}
-                                                            </p>
-                                                            <p className="ipo-result-msg">{r?.message}</p>
-                                                        </div>
-                                                        <span className={`badge ${statusBadge(r?.status)}`}>
-                              {r?.status?.replace(/_/g, " ")}
-                            </span>
-                                                    </div>
-                                                ))}
-                                            </div>
+                            {/* mobile bar */}
+                            <div className={`ipo-sticky-bar view-${view}`}>
+                                {view === "choose" ? (
+                                    <>
+                                        <div className="ipo-sticky-summary">
+                                            <strong>{totalKitta} kitta</strong>
+                                            <span>{selectedIpo?.scrip ? `${selectedIpo.scrip}, ` : ""}{plural}</span>
                                         </div>
-                                    )}
-                                </div>
+                                        {renderApplyBtn(canApply ? "Review" : applyLabel())}
+                                    </>
+                                ) : renderPanel()}
                             </div>
-
-                            <div className="ipo-sticky-bar">
-                                <div className="ipo-sticky-summary">
-                  <span>
-                    {selectedAccounts.length} account
-                      {selectedAccounts.length !== 1 ? "s" : ""}
-                  </span>
-                                    {selectedAccounts.length > 0 && (
-                                        <>
-                                            <span className="ipo-sticky-dot">·</span>
-                                            <span>{kitta * selectedAccounts.length} total kitta</span>
-                                        </>
-                                    )}
-                                    {selectedIpo && (
-                                        <>
-                                            <span className="ipo-sticky-dot">·</span>
-                                            <span className="ipo-sticky-scrip">{selectedIpo.scrip}</span>
-                                        </>
-                                    )}
-                                </div>
-                                {renderApplyBtn("ipo-sticky-apply")}
-                            </div>
-                        </>
+                        </div>
                     )}
                 </div>
             </Layout>
-
-            <BulkApplyProgress
-                open={progressOpen}
-                title={selectedIpo ? `${selectedIpo.companyName || selectedIpo.scrip} ${kitta} kitta` : "IPO"}
-                summary={progressSummary}
-                rows={results}
-                applying={applying}
-                completed={progressDone}
-                reconnecting={reconnecting}
-                cancelling={cancelling}
-                canCancel={applying && !progressDone && !cancelling}
-                canRetryFailed={progressDone && progressSummary.failedCount > 0 && !applying}
-                onRetryFailed={handleRetryFailed}
-                onCancelRemaining={handleCancelRemaining}
-                onResume={handleResumeProgress}
-                onClose={() => setProgressOpen(false)}
-            />
         </>
     );
 };
