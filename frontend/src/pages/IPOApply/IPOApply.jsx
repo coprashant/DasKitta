@@ -160,28 +160,47 @@ const categorizeIpo = (ipo) => {
 
 const safeIpoData = Array.isArray(ipoData) ? ipoData : [];
 
+const IPO_STATUS_LABELS = {
+    pipeline: "Pipeline",
+    approved: "Approved",
+    scheduled: "Scheduled",
+    open: "Open",
+    closed: "Closed",
+};
+
+const FUTURE_IPO_STATUSES = new Set(["pipeline", "approved", "scheduled"]);
+
+const normalizeIpoStatus = (status) => {
+    const normalized = String(status || "").trim().toLowerCase();
+    return normalized === "upcoming" ? "scheduled" : normalized;
+};
+
+const getDateSortValue = (date) => {
+    if (!date) return Number.POSITIVE_INFINITY;
+    try {
+        return bsToAd(date).getTime();
+    } catch {
+        return Number.POSITIVE_INFINITY;
+    }
+};
+
 const upcomingIpos = safeIpoData
     .filter((d) => {
-        if (!d || d.status !== "upcoming" || !d.openDate) return false;
-        try {
-            const openAd = bsToAd(d.openDate);
-            return openAd ? openAd > nowNepal() : false;
-        } catch {
-            return false;
-        }
+        if (!d) return false;
+        return FUTURE_IPO_STATUSES.has(normalizeIpoStatus(d.status));
     })
     .sort((a, b) => {
-        try {
-            const aAd = bsToAd(a.openDate) || 0;
-            const bAd = bsToAd(b.openDate) || 0;
-            return aAd - bAd;
-        } catch {
-            return 0;
-        }
+        const statusOrder = { scheduled: 0, approved: 1, pipeline: 2 };
+        const statusDiff =
+            statusOrder[normalizeIpoStatus(a.status)] -
+            statusOrder[normalizeIpoStatus(b.status)];
+        if (statusDiff !== 0) return statusDiff;
+
+        return getDateSortValue(a.openDate) - getDateSortValue(b.openDate);
     });
 
 const closingMap = safeIpoData.reduce((acc, d) => {
-    if (d && d.status === "open" && d.closeDate && d.companyShareId) {
+    if (d && normalizeIpoStatus(d.status) === "open" && d.closeDate && d.companyShareId) {
         acc[d.companyShareId] = d.closeDate;
     }
     return acc;
@@ -854,6 +873,7 @@ const IPOApply = () => {
                 <div className="ipo-item-body">
                     <div className="ipo-name-row">
                         <p className="ipo-name">{ipo.companyName}</p>
+                        <span className="ipo-lifecycle-badge open">Open</span>
                         {countdown && <span className="ipo-countdown-badge">Closes in {countdown}</span>}
                     </div>
                     <p className="ipo-meta">
@@ -1027,22 +1047,34 @@ const IPOApply = () => {
             <div className="ipo-section" style={{ animationDelay: "0.18s" }}>
                 <div className="ipo-section-label">Upcoming IPOs</div>
                 <div className="ipo-upcoming-list">
-                    {upcomingIpos.map((ipo) => (
-                        <div key={ipo.id || ipo.companyName} className="ipo-upcoming-row">
-                            <div className="ipo-upcoming-info">
-                                <p className="ipo-upcoming-name">{ipo.companyName}</p>
-                                <p className="ipo-upcoming-meta">
-                                    {ipo.scrip}
-                                    {ipo.openDate && <> · Opens {formatBsDate(ipo.openDate)}</>}
-                                </p>
+                    {upcomingIpos.map((ipo) => {
+                        const status = normalizeIpoStatus(ipo.status);
+                        const dateText = [
+                            ipo.openDate ? `Opens ${formatBsDate(ipo.openDate)}` : null,
+                            ipo.closeDate ? `Closes ${formatBsDate(ipo.closeDate)}` : null,
+                        ].filter(Boolean);
+                        const metaText = [ipo.scrip, ...dateText].filter(Boolean).join(" · ");
+                        const countdown = status === "scheduled" && ipo.openDate
+                            ? getOpeningCountdown(ipo.openDate)
+                            : null;
+
+                        return (
+                            <div key={ipo.id || ipo.companyName} className="ipo-upcoming-row">
+                                <div className="ipo-upcoming-info">
+                                    <div className="ipo-upcoming-name-row">
+                                        <p className="ipo-upcoming-name">{ipo.companyName}</p>
+                                        <span className={`ipo-lifecycle-badge ${status}`}>
+                                            {IPO_STATUS_LABELS[status]}
+                                        </span>
+                                    </div>
+                                    {metaText && <p className="ipo-upcoming-meta">{metaText}</p>}
+                                </div>
+                                {countdown && (
+                                    <span className="ipo-opening-badge">{countdown}</span>
+                                )}
                             </div>
-                            {ipo.openDate && (
-                                <span className="ipo-opening-badge">
-                  {getOpeningCountdown(ipo.openDate)}
-                </span>
-                            )}
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
         );

@@ -29,6 +29,17 @@
 .ipo-name, .ipo-upcoming-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .ipo-upcoming-meta { font-size: 12px; color: var(--text-2); }
 .ipo-countdown-badge, .ipo-opening-badge { font-size: 12px; color: var(--warning); white-space: nowrap; }
+.ipo-upcoming-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ipo-lifecycle-badge {
+  display: inline-flex; align-items: center; min-height: 20px; padding: 2px 7px;
+  border-radius: 999px; background: var(--surface-2); color: var(--text-2);
+  font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap;
+}
+.ipo-lifecycle-badge.pipeline { background: var(--surface-2); color: var(--text-2); }
+.ipo-lifecycle-badge.approved { background: var(--accent-dim); color: var(--accent); }
+.ipo-lifecycle-badge.scheduled { background: var(--warning-dim); color: var(--warning); }
+.ipo-lifecycle-badge.open { background: var(--success-dim); color: var(--success); }
+.ipo-lifecycle-badge.closed { background: var(--surface-2); color: var(--text-3); }
 .ipo-group { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .ipo-group-label { font-weight: 600; }
 .ipo-toggle-others { display: flex; align-items: center; gap: 6px; padding: 12px 0; }
@@ -57,7 +68,7 @@
 .ipo-search:focus-within { border-color: var(--accent); }
 .ipo-search input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--text); font-size: 16px; }
 .ipo-acc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.ipo-upcoming-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.ipo-upcoming-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .ipo-upcoming-row + .ipo-upcoming-row { border-top: 1px solid var(--border); }
 
 .ipo-line { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; color: var(--text-2); }
