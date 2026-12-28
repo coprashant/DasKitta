@@ -43,6 +43,9 @@ Latest enhancements and optimizations:
 - Market indices, sub-indices, and sector performance
 - Top performers: gainers, losers, turnover, and transaction data
 - Company profiles with price history, market depth, and floorsheet data
+- Company pages open on a persistent Stock Overview beside the chart on desktop and below it on mobile. It shows NEPSE sector, listed shares, timestamped price/change, reported 52-week range, and market cap calculated from price x listed shares (with the separate reported cap under Additional details). Historical measures require 120 completed sessions for average close and all 30 completed-session volumes for average volume. The 1-year price return compares the dated quote with the closest close on or within 7 days before its prior-year anniversary; it is unadjusted for corporate actions and excludes dividends. Missing/insufficient data stays unavailable, not zero. EPS, valuation ratios, and corporate-action data are not yet integrated.
+- Trading-volume bars shown by default in Basic and Advanced modes when chart data includes volume; use the Volume toggle to hide them (preference saved in this browser). Missing volume is not estimated, so price-only intraday/index charts do not show volume bars.
+- Historical NEPSE index views (1M, 3M, 6M, 1Y) use the official daily-history feed, with actual OHLC candles and constituent share volume. Coverage is shown on the chart (currently about one year); today's Nepal-date session is excluded. Historical headline changes compare the first and last closes in the selected range. The default 1D index view stays intraday and line-only.
 
 ### Progressive Web App (PWA)
 - Install as a native app on supported browsers
@@ -141,6 +144,7 @@ GET    /ipo/cdsc-summary           Get CDSC summary data
 ```
 GET    /nepse/live-market          Real-time market data
 GET    /nepse/index                Market indices
+GET    /nepse/index-history        Official daily index history (page=0, size=500)
 GET    /nepse/sub-indices          Sub-indices data
 GET    /nepse/summary              Market summary
 GET    /nepse/is-open              Check market status

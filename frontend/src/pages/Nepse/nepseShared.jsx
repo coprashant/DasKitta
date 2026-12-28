@@ -566,12 +566,14 @@ function useChartModel(data, width, height, ref) {
 }
 
 const HERO_RANGES = ["1D", "1M", "3M", "6M", "1Y", "ALL"];
+const EMPTY_HISTORY = [];
 
 export function HeroChart({
                               loading,
                               data,
                               historyPoints = null,
                               historyDerived = false,
+                              dailyIndexHistory = false,
                               value,
                               changeVal,
                               changePct,
@@ -585,7 +587,7 @@ export function HeroChart({
             : null;
 
     const intradayPoints = useMemo(() => pointsFromLine(data), [data]);
-    const hist = historyPoints ?? [];
+    const hist = historyPoints ?? EMPTY_HISTORY;
     const hasHistory = hist.length >= 2;
     const hasIntraday = intradayPoints.length >= 2;
 
@@ -603,34 +605,43 @@ export function HeroChart({
     const ranges = useMemo(() => {
         if (!hasHistory) return null;
 
-        return HERO_RANGES.filter((r) => r !== "1D" || hasIntraday);
-    }, [hasHistory, hasIntraday]);
+        return HERO_RANGES.filter((r) => (r !== "1D" || hasIntraday)
+            && (!dailyIndexHistory || r !== "ALL"));
+    }, [hasHistory, hasIntraday, dailyIndexHistory]);
 
-    const positive = changeVal >= 0;
+    const historicalIndex = dailyIndexHistory && !isIntraday && points.length >= 2;
+    const displayedValue = historicalIndex ? points.at(-1).c : value;
+    const displayedChange = historicalIndex ? displayedValue - points[0].c : changeVal;
+    const displayedPct = historicalIndex ? displayedChange / points[0].c * 100 : changePct;
+    const chartLoading = loading && !historicalIndex;
+    const hasChange = displayedChange != null && Number.isFinite(Number(displayedChange));
+    const positive = hasChange && displayedChange >= 0;
 
     return (
         <div className="hero-canvas">
             <div className="hero-metrics">
-                <span className="hero-eyebrow">{eyebrow}</span>
+                <span className="hero-eyebrow">
+                    {eyebrow}{historicalIndex ? " - daily history" : ""}
+                </span>
 
-                {loading ? (
+                {chartLoading ? (
                     <>
                         <div className="skel skel-value" />
                         <div className="skel skel-delta" />
                     </>
                 ) : (
                     <>
-                        <div className="hero-value">{fmt(value)}</div>
+                        <div className="hero-value">{fmt(displayedValue)}</div>
 
-                        <div className={`hero-delta ${dirClass(changeVal)}`}>
-                            <Arrow up={positive} flat={changeVal === 0} />
+                        <div className={`hero-delta ${dirClass(displayedChange)}`}>
+                            <Arrow up={positive} flat={!hasChange || displayedChange === 0} />
 
                             {positive ? "+" : ""}
-                            {fmt(changeVal)}
+                            {fmt(displayedChange)}
 
                             <span className="hero-delta-pct">
-                                ({positive ? "+" : ""}
-                                {fmt(changePct)}%)
+                                ({displayedPct != null && displayedPct >= 0 ? "+" : ""}
+                                {fmt(displayedPct)}%)
                             </span>
                         </div>
                     </>
@@ -639,11 +650,12 @@ export function HeroChart({
 
             <PriceChart
                 points={points}
-                loading={loading}
+                loading={chartLoading}
                 baseline={isIntraday ? ref : null}
                 baselineLabel={baselineLabel}
                 intraday={isIntraday}
                 derived={!isIntraday && historyDerived}
+                allowCandles={!dailyIndexHistory || (!isIntraday && !historyDerived)}
                 ranges={ranges}
                 range={active}
                 onRange={setRange}

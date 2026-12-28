@@ -74,6 +74,7 @@ import {
     useWatchlist,
     useAlerts,
     usePortfolio,
+    useIndexHistory,
 } from "./nepseHooks";
 import { useNepseAdvancedMode } from "../../context/NepseAdvancedModeContext";
 import SEO from "../../seo/SEO.jsx";
@@ -932,6 +933,8 @@ export default function Nepse() {
         error: priceError,
         refresh: refreshPrices,
     } = usePriceVolume(REFRESH_INTERVAL);
+    const indexHistory = useIndexHistory();
+    const refreshIndexHistory = indexHistory.refresh;
     const watchlist = useWatchlist();
     const alerts = useAlerts();
     const portfolio = usePortfolio();
@@ -1045,7 +1048,7 @@ export default function Nepse() {
                 open === null && "market status",
                 index === null && "indices",
                 summaryData === null && "summary",
-                !graphList.length && "chart",
+                !graphList.length && "intraday chart",
             ].filter(Boolean);
 
             setError(
@@ -1081,11 +1084,12 @@ export default function Nepse() {
             await Promise.allSettled([
                 fetchCore({ force: true }),
                 refreshPrices(),
+                refreshIndexHistory(),
             ]);
         } finally {
             setRefreshing(false);
         }
-    }, [fetchCore, refreshPrices]);
+    }, [fetchCore, refreshPrices, refreshIndexHistory]);
 
     useEffect(() => {
         let intervalId = null;
@@ -1574,11 +1578,25 @@ export default function Nepse() {
                         <HeroChart
                             loading={loading}
                             data={graphData}
+                            historyPoints={indexHistory.points}
+                            historyDerived={indexHistory.derived}
+                            dailyIndexHistory
                             value={heroValue}
                             changeVal={heroChange}
                             changePct={heroPct}
                             baseline={heroPrev}
                         />
+
+                        {indexHistory.loading && (
+                            <p className="hero-history-note" role="status">Loading daily index history...</p>
+                        )}
+                        {indexHistory.error && (
+                            <InlineNotice
+                                message={indexHistory.error}
+                                onRetry={indexHistory.refresh}
+                                busy={indexHistory.loading}
+                            />
+                        )}
 
                         {summary && !loading && isAdvancedNepseEnabled && (
                             <ScrollTicker>

@@ -148,6 +148,53 @@ export function pointsFromHistory(history) {
     return { points, derived: real < points.length / 2 };
 }
 
+export function pointsFromIndexHistory(history, today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kathmandu",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+}).format(new Date())) {
+    const dates = new Set();
+    const rows = [];
+    let derived = false;
+
+    for (const row of history) {
+        const date = row?.businessDate;
+        const t = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+            ? Date.parse(date)
+            : NaN;
+        if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== date) {
+            throw new Error("Index history contains an invalid trading date");
+        }
+        if (dates.has(date)) {
+            throw new Error("Index history changed while loading. Please retry");
+        }
+        dates.add(date);
+
+        const close = toNum(row.closingIndex);
+        if (date >= today || close === null || close <= 0) continue;
+
+        const open = toNum(row.openIndex);
+        const high = toNum(row.highIndex);
+        const low = toNum(row.lowIndex);
+        const volume = toNum(row.turnoverVolume);
+        const realOhlc = open > 0 && low > 0 && high >= Math.max(open, close)
+            && low <= Math.min(open, close);
+        if (!realOhlc) derived = true;
+
+        rows.push({
+            t, d: date, c: close,
+            o: realOhlc ? open : close,
+            h: realOhlc ? high : close,
+            l: realOhlc ? low : close,
+            v: volume !== null && volume >= 0 ? volume : null,
+        });
+    }
+
+    rows.sort((a, b) => a.t - b.t);
+    return { points: rows, derived };
+}
+
 export const RANGE_DAYS = { "1M": 31, "3M": 92, "6M": 183, "1Y": 366 };
 
 export function sliceRange(points, key) {

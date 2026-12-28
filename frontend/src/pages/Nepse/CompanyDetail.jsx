@@ -18,7 +18,6 @@ import {
     TermSearch,
     EmptyRow,
     SkeletonRows,
-    ScrollTicker,
     WatchButton,
     InlineNotice,
     TabStrip,
@@ -58,36 +57,10 @@ import { useNepseAdvancedMode } from "../../context/NepseAdvancedModeContext";
 import { IconRefresh } from "../../components/Icons.jsx";
 import SEO from "../../seo/SEO.jsx";
 import { companyDetailJsonLd } from "../../seo/jsonLd.js";
+import CompanyOverview from "./CompanyOverview.jsx";
+import { companyHistoryRows, companyMarketStats, companySnapshot } from "./companyOverview";
 import "./Nepse.css";
 import "./CompanyDetail.css";
-
-function textOf(v) {
-    if (v == null) return null;
-    if (typeof v === "string" || typeof v === "number") return String(v);
-    if (typeof v === "object") return v.description ?? v.name ?? v.code ?? null;
-    return null;
-}
-
-function pickDetails(raw) {
-    if (!raw) return {};
-
-    const src = raw.security ?? raw.company ?? raw;
-    const daily = raw.securityDailyTradeDto ?? {};
-
-    return {
-        name: textOf(src.securityName ?? src.companyName ?? src.name),
-        sector: textOf(src.sectorName ?? src.sector),
-        instrument: textOf(src.instrumentType ?? src.securityType),
-        listedShares: src.listedShares ?? src.totalListedShares ?? null,
-        faceValue: src.faceValue ?? null,
-        marketCap: raw.marketCapitalization ?? null,
-        publicShares: raw.publicShares ?? null,
-        promoterShares: raw.promoterShares ?? null,
-        open: daily.openPrice ?? null,
-        high: daily.highPrice ?? null,
-        low: daily.lowPrice ?? null,
-    };
-}
 
 // Finds this symbol in a classification Page response and returns its group name
 function pickShareGroup(raw, symbol) {
@@ -108,7 +81,7 @@ function toGraphList(raw) {
     return raw?.data ?? Object.values(raw);
 }
 
-const COMPANY_TABS = ["Depth", "History", "Floorsheet", "Brokers", "Levels", "Calc"];
+const COMPANY_TABS = ["Overview", "History", "Depth", "Floorsheet", "Brokers", "Levels", "Calc"];
 const ADVANCED_TABS = new Set(["Depth", "Floorsheet", "Brokers", "Levels", "Calc"]);
 const HISTORY_ROWS = 12;
 const HISTORY_SPARK_POINTS = 60;
@@ -138,71 +111,6 @@ function buildSessions(points) {
         newestFirst: [...rows].reverse(),
         closes: rows.slice(-HISTORY_SPARK_POINTS).map((r) => r.close),
     };
-}
-
-function OverviewTickerItem({ label, value }) {
-    return (
-        <span className="term-ticker-item">
-            <span className="ledger-label">{label}</span>
-            <span>{value}</span>
-        </span>
-    );
-}
-
-/* overview items shared between the primary and duplicate scroll tracks */
-function OverviewItems({ info, weekStats, shareGroup, stats }) {
-    return (
-        <>
-            {info.open != null && (
-                <OverviewTickerItem label="open" value={fmt(info.open)} />
-            )}
-            {info.high != null && (
-                <OverviewTickerItem label="high" value={fmt(info.high)} />
-            )}
-            {info.low != null && (
-                <OverviewTickerItem label="low" value={fmt(info.low)} />
-            )}
-            {info.instrument && (
-                <OverviewTickerItem label="instrument" value={info.instrument} />
-            )}
-            {shareGroup && (
-                <OverviewTickerItem label="group" value={shareGroup} />
-            )}
-            {info.marketCap != null && (
-                <OverviewTickerItem label="market cap" value={fmtCompact(info.marketCap)} />
-            )}
-            {info.listedShares && (
-                <OverviewTickerItem label="listed shares" value={fmtCompact(info.listedShares)} />
-            )}
-            {info.faceValue != null && (
-                <OverviewTickerItem label="face value" value={fmt(info.faceValue)} />
-            )}
-            {info.publicShares != null && (
-                <OverviewTickerItem label="public shares" value={fmtCompact(info.publicShares)} />
-            )}
-            {info.promoterShares != null && (
-                <OverviewTickerItem label="promoter shares" value={fmtCompact(info.promoterShares)} />
-            )}
-            {weekStats && (
-                <OverviewTickerItem
-                    label="range"
-                    value={`${fmt(weekStats.low)} - ${fmt(weekStats.high)}`}
-                />
-            )}
-            {stats?.rsi != null && (
-                <OverviewTickerItem label="rsi 14" value={fmt(stats.rsi, 1)} />
-            )}
-            {stats?.returns?.["1M"] != null && (
-                <OverviewTickerItem
-                    label="1m"
-                    value={`${fmtSigned(stats.returns["1M"])}%`}
-                />
-            )}
-            {stats?.avgVol != null && (
-                <OverviewTickerItem label="avg vol 20d" value={fmtCompact(stats.avgVol)} />
-            )}
-        </>
-    );
 }
 
 /* depth */
@@ -750,7 +658,10 @@ function CalcPanel({ price }) {
 
 export default function CompanyDetail() {
     const { symbol } = useParams();
+    return <CompanyDetailContent key={symbol} symbol={symbol} />;
+}
 
+function CompanyDetailContent({ symbol }) {
     const { isAdvancedNepseEnabled } = useNepseAdvancedMode();
     const [details, setDetails] = useState(null);
     const [quote, setQuote] = useState(null);
@@ -764,7 +675,7 @@ export default function CompanyDetail() {
     const { rows: priceRows } = usePriceVolume(LIVE_REFRESH_MS);
 
     const [loading, setLoading] = useState(true);
-    const [tab, setTab] = useState("History");
+    const [tab, setTab] = useState("Overview");
     const [tabLoading, setTabLoading] = useState(true);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -805,7 +716,9 @@ export default function CompanyDetail() {
                     getDailyScripPriceGraph(symbol),
                     loadPriceVolume(),
                     getCompanyClassification(),
-                    getPriceVolumeHistory(symbol),
+                    getPriceVolumeHistory(symbol).then(response => ({
+                        ...response, data: companyHistoryRows(response.data),
+                    })),
                 ]);
 
                 if (!alive) return;
@@ -845,18 +758,12 @@ export default function CompanyDetail() {
 
                 const rawHist = usable(histR);
 
-                setHistory(
-                    rawHist == null
-                        ? []
-                        : Array.isArray(rawHist)
-                            ? rawHist
-                            : rawHist?.data ?? []
-                );
+                setHistory(rawHist ?? []);
 
                 const missing = [
                     rawGraph == null && "chart",
                     pvR.status !== "fulfilled" && "live quote",
-                    rawHist == null && "history",
+                    !rawHist?.length && "history",
                 ].filter(Boolean);
 
                 if (missing.length) {
@@ -989,12 +896,9 @@ export default function CompanyDetail() {
 
     useEffect(() => {
         if (!isAdvancedNepseEnabled && ADVANCED_TABS.has(tab)) {
-            setTab("History");
+            setTab("Overview");
         }
     }, [isAdvancedNepseEnabled, tab]);
-
-    const info = pickDetails(details);
-    const heroEntry = details?.security ?? details ?? {};
 
     // live row from the refreshing price list wins over the first load
     const liveRow = useMemo(
@@ -1006,30 +910,8 @@ export default function CompanyDetail() {
     );
 
     const quoteNow = liveRow ?? quote;
-
-    const prevClose =
-        quoteNow?.previousClose ??
-        heroEntry.previousClose ??
-        null;
-
-    const value =
-        quoteNow?.lastTradedPrice ??
-        quoteNow?.closePrice ??
-        heroEntry.lastTradedPrice ??
-        heroEntry.closePrice ??
-        heroEntry.currentValue ??
-        0;
-
-    const change =
-        quoteNow?.change ??
-        heroEntry.change ??
-        (prevClose != null ? value - prevClose : 0);
-
-    const pct =
-        quoteNow?.percentageChange ??
-        heroEntry.percentageChange ??
-        heroEntry.perChange ??
-        (prevClose ? (change / prevClose) * 100 : 0);
+    const info = useMemo(() => companySnapshot(details, quoteNow), [details, quoteNow]);
+    const { price: value, previousClose: prevClose, change, percentageChange: pct } = info;
 
     const buyRows =
         depth?.buyMarketDepthList ??
@@ -1045,6 +927,7 @@ export default function CompanyDetail() {
 
     const hist = useMemo(() => pointsFromHistory(history), [history]);
     const stats = useMemo(() => computeStats(hist.points), [hist]);
+    const marketStats = useMemo(() => companyMarketStats(hist.points, info), [hist, info]);
 
     const weekStats = useMemo(() => {
         if (stats) return { high: stats.hi, low: stats.lo };
@@ -1077,19 +960,6 @@ export default function CompanyDetail() {
         ? Math.max(1, Math.ceil(sessions.newestFirst.length / HISTORY_ROWS))
         : 1;
     const sessionPageSafe = Math.min(histPage, sessionPages - 1);
-
-    const hasOverview =
-        info.open != null ||
-        info.high != null ||
-        info.low != null ||
-        info.instrument ||
-        info.listedShares ||
-        info.marketCap != null ||
-        info.faceValue != null ||
-        info.publicShares != null ||
-        info.promoterShares != null ||
-        shareGroup ||
-        weekStats;
 
     return (
         <Layout>
@@ -1184,17 +1054,6 @@ export default function CompanyDetail() {
                                 }
                             />
 
-                            {hasOverview && !loading && (
-                                <ScrollTicker>
-                                    <OverviewItems
-                                        info={info}
-                                        weekStats={weekStats}
-                                        shareGroup={shareGroup}
-                                        stats={stats}
-                                    />
-                                </ScrollTicker>
-                            )}
-
                             {!loading && (
                                 <div className="range-stack">
                                     <RangeBar
@@ -1230,6 +1089,16 @@ export default function CompanyDetail() {
                                         message={tabError}
                                         onRetry={() => setTabRetry((n) => n + 1)}
                                         busy={tabLoading}
+                                    />
+                                )}
+
+                                {tab === "Overview" && (
+                                    <CompanyOverview
+                                        snapshot={info}
+                                        metrics={marketStats}
+                                        stats={stats}
+                                        shareGroup={shareGroup}
+                                        loading={loading}
                                     />
                                 )}
 

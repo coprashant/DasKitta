@@ -44,12 +44,13 @@ function readPrefs() {
 
         return {
             mode: raw.mode === "candle" ? "candle" : "line",
+            volume: typeof raw.volume === "boolean" ? raw.volume : true,
             ind: Array.isArray(raw.ind)
-                ? raw.ind.filter((k) => typeof k === "string")
+                ? raw.ind.filter((k) => typeof k === "string" && k !== "vol")
                 : [],
         };
     } catch {
-        return { mode: "line", ind: [] };
+        return { mode: "line", volume: true, ind: [] };
     }
 }
 
@@ -130,6 +131,7 @@ export default function PriceChart({
                                        baselineLabel = "prev close",
                                        intraday = false,
                                        derived = false,
+                                       allowCandles = true,
                                        ranges = null,
                                        range = null,
                                        onRange = null,
@@ -157,13 +159,13 @@ export default function PriceChart({
     const pendingX = useRef(null);
     const wheelRef = useRef(null);
 
-    const candle = prefs.mode === "candle";
+    const candle = allowCandles && prefs.mode === "candle";
     const narrow = width < 420;
     const axisW = narrow ? 50 : 60;
     const plotW = Math.max(0, width - axisW);
 
     const hasVol = useMemo(() => points.some((p) => p.v != null), [points]);
-    const showVol = isAdvancedNepseEnabled && prefs.ind.includes("vol") && hasVol;
+    const showVol = prefs.volume && hasVol;
     const showRsi = isAdvancedNepseEnabled && prefs.ind.includes("rsi") && total > 15;
 
     const priceH = clamp(Math.round(width * 0.375), 200, 400);
@@ -750,7 +752,7 @@ export default function PriceChart({
                 .join(" ");
 
         const maxVol = showVol
-            ? Math.max(1, ...bars.map((b) => b.v ?? 0))
+            ? Math.max(0, ...bars.map((b) => b.v ?? 0))
             : 1;
 
         const rsiY = (v) => rsiTop + ((100 - v) / 100) * RSI_H;
@@ -765,7 +767,7 @@ export default function PriceChart({
                 height={height}
                 className="pc-svg"
                 role="img"
-                aria-label={`${label} with ${total} points`}
+                aria-label={`${label} with ${total} points${showVol ? " and trading volume in shares" : ""}`}
             >
                 <defs>
                     <clipPath id={clipId}>
@@ -909,7 +911,7 @@ export default function PriceChart({
                                 className="pc-grid"
                             />
                             {bars.map((b) => {
-                                if (b.v == null) return null;
+                                if (b.v == null || b.v <= 0) return null;
 
                                 const h = Math.max(1, (b.v / maxVol) * (VOL_H - 4));
                                 const w = barW(b);
@@ -962,7 +964,7 @@ export default function PriceChart({
                 {showVol && (
                     <>
                         <text x="4" y={volTop + 10} className="pc-axis">
-                            VOL
+                            Volume
                         </text>
                         <text x={plotW + 6} y={volTop + 10} className="pc-axis">
                             {fmtCompact(maxVol)}
@@ -1077,13 +1079,13 @@ export default function PriceChart({
 
     return (
         <div className="pc">
-            {isAdvancedNepseEnabled && canDraw && shownBar && (
+            {(isAdvancedNepseEnabled || showVol) && canDraw && shownBar && (
                 <div className="pc-readout">
                     <span className="pc-ro-date">
                         {fullLabel(shownPoint, intraday) || "latest"}
                     </span>
 
-                    {candle ? (
+                    {isAdvancedNepseEnabled && (candle ? (
                         <>
                             <RO k="O" v={fmt(shownBar.o)} />
                             <RO k="H" v={fmt(shownBar.h)} />
@@ -1092,19 +1094,19 @@ export default function PriceChart({
                         </>
                     ) : (
                         <RO k="C" v={fmt(shownBar.c)} />
-                    )}
+                    ))}
 
-                    {shownChange != null && (
+                    {isAdvancedNepseEnabled && shownChange != null && (
                         <span className={`pc-ro-chg ${dirClass(shownChange)}`}>
                             {fmtSigned(shownChange)}%
                         </span>
                     )}
 
-                    {shownBar.v != null && (
-                        <RO k="V" v={fmtCompact(shownBar.v)} />
+                    {(showVol || (isAdvancedNepseEnabled && shownBar.v != null)) && (
+                        <RO k="Volume" v={shownBar.v != null ? fmt(shownBar.v, 0) : "--"} />
                     )}
 
-                    {candle && derived && (
+                    {isAdvancedNepseEnabled && candle && derived && (
                         <span className="pc-note">close based</span>
                     )}
                 </div>
@@ -1145,36 +1147,36 @@ export default function PriceChart({
 
             {!loading && (
                 <>
+                    {ranges && onRange && (
+                        <div className="pc-toolbar pc-ranges" role="group" aria-label="Range">
+                            {ranges.map((r) => (
+                                <button
+                                    key={r}
+                                    type="button"
+                                    className={`pc-opt ${range === r ? "on" : ""}`}
+                                    aria-pressed={range === r}
+                                    onClick={() => onRange(r)}
+                                >
+                                    {r}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
                     <div className="pc-toolbar">
                         <div className="pc-group" role="group" aria-label="Chart type">
-                            {["line", "candle"].map((mode) => (
+                            {(allowCandles ? ["line", "candle"] : ["line"]).map((mode) => (
                                 <button
                                     key={mode}
                                     type="button"
-                                    className={`pc-opt ${prefs.mode === mode ? "on" : ""}`}
-                                    aria-pressed={prefs.mode === mode}
+                                    className={`pc-opt ${(candle ? "candle" : "line") === mode ? "on" : ""}`}
+                                    aria-pressed={(candle ? "candle" : "line") === mode}
                                     onClick={() => setMode(mode)}
                                 >
                                     {mode}
                                 </button>
                             ))}
                         </div>
-
-                        {ranges && onRange && (
-                            <div className="pc-group" role="group" aria-label="Range">
-                                {ranges.map((r) => (
-                                    <button
-                                        key={r}
-                                        type="button"
-                                        className={`pc-opt ${range === r ? "on" : ""}`}
-                                        aria-pressed={range === r}
-                                        onClick={() => onRange(r)}
-                                    >
-                                        {r}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
 
                         <div className="pc-group pc-zoom" role="group" aria-label="Zoom">
                             <button
@@ -1203,39 +1205,45 @@ export default function PriceChart({
                         </div>
                     </div>
 
-                    {isAdvancedNepseEnabled && (
+                    {(hasVol || isAdvancedNepseEnabled) && (
                         <div className="pc-toolbar pc-indicators" role="group" aria-label="Indicators">
-                            {OVERLAYS.map(({ key, label: text }) => (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    className={`pc-opt ${prefs.ind.includes(key) ? "on" : ""}`}
-                                    aria-pressed={prefs.ind.includes(key)}
-                                    onClick={() => toggleInd(key)}
-                                >
-                                    {text}
-                                </button>
-                            ))}
-
                             {hasVol && (
                                 <button
                                     type="button"
-                                    className={`pc-opt ${prefs.ind.includes("vol") ? "on" : ""}`}
-                                    aria-pressed={prefs.ind.includes("vol")}
-                                    onClick={() => toggleInd("vol")}
+                                    className={`pc-opt ${prefs.volume ? "on" : ""}`}
+                                    aria-label="Show trading volume"
+                                    aria-pressed={prefs.volume}
+                                    title="Shares traded per bar. Colors follow price direction, not buy/sell volume."
+                                    onClick={() => setPrefs((p) => ({ ...p, volume: !p.volume }))}
                                 >
-                                    VOL
+                                    Volume
                                 </button>
                             )}
 
-                            <button
-                                type="button"
-                                className={`pc-opt ${prefs.ind.includes("rsi") ? "on" : ""}`}
-                                aria-pressed={prefs.ind.includes("rsi")}
-                                onClick={() => toggleInd("rsi")}
-                            >
-                                RSI
-                            </button>
+                            {isAdvancedNepseEnabled && (
+                                <>
+                                    {OVERLAYS.map(({ key, label: text }) => (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            className={`pc-opt ${prefs.ind.includes(key) ? "on" : ""}`}
+                                            aria-pressed={prefs.ind.includes(key)}
+                                            onClick={() => toggleInd(key)}
+                                        >
+                                            {text}
+                                        </button>
+                                    ))}
+
+                                    <button
+                                        type="button"
+                                        className={`pc-opt ${prefs.ind.includes("rsi") ? "on" : ""}`}
+                                        aria-pressed={prefs.ind.includes("rsi")}
+                                        onClick={() => toggleInd("rsi")}
+                                    >
+                                        RSI
+                                    </button>
+                                </>
+                            )}
                         </div>
                     )}
                 </>

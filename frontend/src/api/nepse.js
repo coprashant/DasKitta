@@ -2,6 +2,8 @@ import client from "./client";
 // Live Market
 export const getLiveMarket = () => client.get("/nepse/live-market");
 export const getNepseIndex = () => client.get("/nepse/index");
+export const getNepseIndexHistory = (page = 0) =>
+    client.get("/nepse/index-history", { params: { page, size: 500 } });
 export const getNepseSubIndices = () => client.get("/nepse/sub-indices");
 export const getSummary = () => client.get("/nepse/summary");
 export const isNepseOpen = () => client.get("/nepse/is-open");

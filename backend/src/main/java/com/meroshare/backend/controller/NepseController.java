@@ -57,6 +57,14 @@ public class NepseController {
         return nepseService.getNepseIndex().map(this::liveResponse);
     }
 
+    @GetMapping("/index-history")
+    public Mono<ResponseEntity<Object>> getNepseIndexHistory(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "500") int size) {
+        return nepseService.getNepseIndexHistory(page, size)
+                .map(body -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body));
+    }
+
     @GetMapping("/sub-indices")
     public Mono<ResponseEntity<Object>> getNepseSubIndices() {
         return nepseService.getNepseSubIndices().map(this::liveResponse);

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { getPriceVolume, isNepseError } from "../../api/nepse";
+import { getPriceVolume, getNepseIndexHistory, isNepseError } from "../../api/nepse";
 import { fmt } from "./nepseUtils";
-import { toNum } from "./nepseMath";
+import { toNum, pointsFromIndexHistory } from "./nepseMath";
 
 export function useClock() {
     const [now, setNow] = useState(new Date());
@@ -151,6 +151,97 @@ export function usePriceVolume(refreshMs = 0) {
     }, [run]);
 
     return { rows, loading, error, refresh };
+}
+
+const INDEX_HISTORY_TTL = 5 * 60 * 1000;
+const indexHistoryCache = { at: 0, data: null, promise: null };
+
+export function loadIndexHistory({ force = false } = {}) {
+    if (!force && indexHistoryCache.data && Date.now() - indexHistoryCache.at < INDEX_HISTORY_TTL) {
+        return Promise.resolve(indexHistoryCache.data);
+    }
+    if (indexHistoryCache.promise) return indexHistoryCache.promise;
+
+    indexHistoryCache.promise = (async () => {
+        const rows = [];
+        let totalPages = 1;
+        let totalElements = null;
+        for (let page = 0; page < totalPages; page++) {
+            const { data } = await getNepseIndexHistory(page);
+            if (isNepseError(data) || !Array.isArray(data?.content)
+                || data.number !== page
+                || !Number.isInteger(data.totalPages) || data.totalPages < 0 || data.totalPages > 100
+                || !Number.isInteger(data.totalElements) || data.totalElements < 0
+                || (data.totalPages === 0 && data.totalElements !== 0)
+                || (page > 0 && (data.totalPages !== totalPages || data.totalElements !== totalElements))) {
+                throw new Error("Daily index history is incomplete or unavailable");
+            }
+            totalPages = data.totalPages;
+            totalElements = data.totalElements;
+            rows.push(...data.content);
+        }
+        if (rows.length !== totalElements) {
+            throw new Error("Daily index history is incomplete");
+        }
+        const parsed = pointsFromIndexHistory(rows);
+        if (parsed.points.length < 2) {
+            throw new Error("Not enough completed index sessions are available");
+        }
+        indexHistoryCache.data = parsed;
+        indexHistoryCache.at = Date.now();
+        return parsed;
+    })().finally(() => {
+        indexHistoryCache.promise = null;
+    });
+
+    return indexHistoryCache.promise;
+}
+
+export function useIndexHistory() {
+    const [data, setData] = useState(indexHistoryCache.data);
+    const [loading, setLoading] = useState(!indexHistoryCache.data);
+    const [error, setError] = useState(null);
+    const aliveRef = useRef(true);
+
+    const run = useCallback(async (force = false) => {
+        if (aliveRef.current) setLoading(true);
+        try {
+            const next = await loadIndexHistory({ force });
+            if (aliveRef.current) {
+                setData(next);
+                setError(null);
+            }
+        } catch {
+            if (aliveRef.current) {
+                setError(indexHistoryCache.data
+                    ? "Daily index history could not be refreshed; showing previously loaded history."
+                    : "Daily index history could not be loaded.");
+            }
+        } finally {
+            if (aliveRef.current) setLoading(false);
+        }
+    }, []);
+
+    const refresh = useCallback(() => run(true), [run]);
+
+    useEffect(() => {
+        aliveRef.current = true;
+        const update = () => {
+            if (document.visibilityState === "visible") void run();
+        };
+        update();
+        const id = window.setInterval(update, INDEX_HISTORY_TTL);
+        window.addEventListener("online", update);
+        document.addEventListener("visibilitychange", update);
+        return () => {
+            aliveRef.current = false;
+            window.clearInterval(id);
+            window.removeEventListener("online", update);
+            document.removeEventListener("visibilitychange", update);
+        };
+    }, [run]);
+
+    return { points: data?.points ?? [], derived: data?.derived ?? false, loading, error, refresh };
 }
 
 // watchlist kept in local storage and synced across components

@@ -16,3 +16,53 @@
 .term-brand-line .watch-btn {
     margin-top: 1px;
 }
+
+.company-overview-list {
+    margin: 0;
+}
+
+.company-overview-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.company-overview-row dt {
+    color: var(--text-3);
+}
+
+.company-overview-row dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.company-overview-note {
+    display: block;
+    color: var(--text-3);
+    font-size: 10px;
+    line-height: 1.6;
+    margin-top: 3px;
+}
+
+.company-overview-footnote {
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.8;
+    margin: 14px 0;
+}
+
+.company-overview-extra summary {
+    cursor: pointer;
+    padding: 10px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+}

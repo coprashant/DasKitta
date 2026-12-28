@@ -2,6 +2,7 @@ package com.meroshare.backend.service;
 
 import com.meroshare.backend.service.nepse.NepseClient;
 import com.meroshare.backend.service.nepse.NepseDummyIdManager;
+import com.meroshare.backend.exception.UserInputException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -36,6 +37,7 @@ public class NepseService {
     private static final String TOP_TEN_TURNOVER_URL      = "/api/nots/top-ten/turnover";
     private static final String NEPSE_OPEN_URL            = "/api/nots/nepse-data/market-open";
     private static final String NEPSE_INDEX_URL           = "/api/nots/nepse-index";
+    private static final String NEPSE_INDEX_HISTORY_URL   = "/api/nots/index/history/58";
     private static final String NEPSE_SUBINDICES_URL      = "/api/nots";
     private static final String COMPANY_LIST_URL          = "/api/nots/company/list";
     private static final String SECURITY_LIST_URL         = "/api/nots/security?nonDelisted=true";
@@ -69,7 +71,7 @@ public class NepseService {
     // Company specific endpoints, POST, need company id suffix
     private static final String COMPANY_DAILY_GRAPH       = "/api/nots/market/graphdata/daily/";
     private static final String COMPANY_DETAILS           = "/api/nots/security/";
-    private static final String COMPANY_PRICE_VOL_HIST    = "/api/nots/market/history/security/";
+    private static final String COMPANY_PRICE_VOL_HIST    = "/api/nots/market/security/price/";
     private static final String COMPANY_FLOORSHEET        = "/api/nots/security/floorsheet/";
     private static final String FLOOR_SHEET               = "/api/nots/nepse-data/floorsheet";
     private static final String MARKET_DEPTH              = "/api/nots/nepse-data/marketdepth/";
@@ -146,6 +148,16 @@ public class NepseService {
 
     public Mono<Object> getNepseIndex() {
         return cachedLive("index", client.get(NEPSE_INDEX_URL).map(this::indexArrayToMap));
+    }
+
+    public Mono<Object> getNepseIndexHistory(int page, int size) {
+        if (page < 0 || page >= 100 || size < 1 || size > 500) {
+            return Mono.error(new UserInputException(
+                    "History page must be between 0 and 99, and size between 1 and 500"));
+        }
+
+        return cached("index-history:" + page + ":" + size, Duration.ofMinutes(5),
+                client.get(NEPSE_INDEX_HISTORY_URL + "?page=" + page + "&size=" + size));
     }
 
     public Mono<Object> getNepseSubIndices() {
