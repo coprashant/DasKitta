@@ -208,6 +208,10 @@
   border-top: 1px solid var(--border, #e2e8f0);
 }
 
+.auth-footer-secondary {
+  margin-top: 8px;
+}
+
 .auth-link {
   color: var(--accent, #3b82f6);
   text-decoration: none;
@@ -260,4 +264,110 @@
 .modal-close-btn:focus-visible {
   outline: 2px solid var(--accent, #3b82f6);
   outline-offset: 1px;
+}
+
+.auth-modal-box .otp-container {
+  width: 100%;
+  gap: clamp(4px, 1.5vw, 8px);
+}
+
+.auth-modal-box .otp-slot {
+  width: auto;
+  min-width: 0;
+  max-width: 48px;
+  flex: 1 1 0;
+}
+
+@media (max-width: 639px) {
+  .auth-backdrop {
+    align-items: flex-start;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(ellipse at top, var(--accent-dim), transparent 60%),
+      var(--bg);
+  }
+
+  .auth-backdrop .modal-blur {
+    position: fixed;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .auth-modal-box {
+    width: 100%;
+    max-width: 440px;
+    max-height: none;
+    margin: auto 0;
+    overflow: visible;
+    padding: 26px 22px 22px;
+    border-radius: 14px;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .auth-modal-box .modal-close-btn {
+    top: 16px;
+    right: 16px;
+  }
+
+  .auth-header {
+    margin-bottom: 20px;
+    padding-right: 28px;
+  }
+
+  .auth-brand-link {
+    margin-bottom: 12px;
+  }
+
+  .auth-brand-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .auth-brand-name {
+    font-size: 17px;
+  }
+
+  .auth-title {
+    font-size: 22px;
+  }
+
+  .auth-sub {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .auth-form {
+    gap: 15px;
+  }
+
+  .auth-form .form-group {
+    gap: 6px;
+    margin-bottom: 0;
+  }
+
+  .auth-form .form-label {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .auth-form .input {
+    min-height: 44px;
+  }
+
+  .auth-form .btn-lg {
+    min-height: 46px;
+    margin-top: 2px;
+  }
+
+  .auth-footer-text {
+    margin-top: 18px;
+    padding-top: 14px;
+  }
 }

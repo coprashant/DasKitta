@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useId } from "react";
 import "./OtpInput.css";
 
 const OTP_LENGTH = 6;
@@ -8,10 +8,12 @@ const OtpInput = ({
                       onChange = () => {},
                       disabled = false,
                       onResend = null,
-                      helperText = "Didn't receive the code? Check your spam or junk folder."
+                      helperText = "Didn't receive the code? Check your spam or junk folder.",
+                      labelId = null
                   }) => {
     const inputRefs = useRef([]);
-    const safeValue = String(value || "");
+    const helperTextId = useId();
+    const safeValue = String(value || "").replace(/\D/g, "").slice(0, OTP_LENGTH);
     const otpArray = Array.from({ length: OTP_LENGTH }, (_, i) => safeValue[i] || "");
 
     useEffect(() => {
@@ -23,25 +25,27 @@ const OtpInput = ({
 
     const handleChange = (e, index) => {
         const rawVal = e.target.value.replace(/\D/g, "");
-        const newOtp = [...otpArray];
 
         if (!rawVal) {
+            const newOtp = [...otpArray];
             newOtp[index] = "";
             onChange(newOtp.join(""));
             return;
         }
 
         if (rawVal.length > 1) {
-            const chars = rawVal.split("");
-            for (let i = 0; i < chars.length && index + i < OTP_LENGTH; i++) {
-                newOtp[index + i] = chars[i];
+            const chars = rawVal.slice(0, OTP_LENGTH).split("");
+            const replacementOtp = Array(OTP_LENGTH).fill("");
+            for (let i = 0; i < chars.length; i++) {
+                replacementOtp[i] = chars[i];
             }
-            onChange(newOtp.join(""));
+            onChange(replacementOtp.join(""));
             const nextFocus = Math.min(index + chars.length, OTP_LENGTH - 1);
             inputRefs.current[nextFocus]?.focus();
             return;
         }
 
+        const newOtp = [...otpArray];
         newOtp[index] = rawVal;
         onChange(newOtp.join(""));
 
@@ -95,26 +99,33 @@ const OtpInput = ({
 
     return (
         <div className="otp-wrapper">
-            <div className="otp-container" onPaste={handlePaste}>
+            <div
+                className="otp-container"
+                role="group"
+                aria-label={labelId ? undefined : "6-digit verification code"}
+                aria-labelledby={labelId || undefined}
+                aria-describedby={helperTextId}
+                onPaste={handlePaste}
+            >
                 {otpArray.map((digit, index) => (
                     <input
                         key={index}
                         ref={(el) => (inputRefs.current[index] = el)}
                         type="text"
                         inputMode="numeric"
-                        maxLength={1}
+                        maxLength={OTP_LENGTH}
                         value={digit}
                         onChange={(e) => handleChange(e, index)}
                         onKeyDown={(e) => handleKeyDown(e, index)}
                         disabled={disabled}
                         className={`otp-slot ${digit ? "otp-slot--filled" : ""}`}
                         aria-label={`Digit ${index + 1} of ${OTP_LENGTH}`}
-                        autoComplete="one-time-code"
+                        autoComplete={index === 0 ? "one-time-code" : "off"}
                     />
                 ))}
             </div>
 
-            <p className="otp-helper-text">{helperText}</p>
+            <p className="otp-helper-text" id={helperTextId}>{helperText}</p>
 
             {onResend && (
                 <button

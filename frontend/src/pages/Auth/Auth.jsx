@@ -313,6 +313,7 @@ const Auth = () => {
             setResetEmail(targetEmail);
             setOtpCode("");
             setNewPassword("");
+            setTimer(RESEND_COOLDOWN);
             setAuthMode("reset");
             setSuccessMessage("A password reset verification code has been sent to your email.");
         } catch (err) {
@@ -363,16 +364,29 @@ const Auth = () => {
     };
 
     const handleResend = async () => {
-        if (timer > 0 || resending) return;
+        if (timer > 0 || resending || loading) return;
 
         setErrorMessage("");
+        setSuccessMessage("");
         setResending(true);
 
-        const targetEmail = (submittedEmail || form.email).trim().toLowerCase();
+        const targetEmail = (
+            submittedEmail || (isResetMode ? resetEmail : form.email)
+        ).trim().toLowerCase();
 
         try {
-            await resendOtpApi(targetEmail);
+            if (isResetMode) {
+                await forgotPasswordApi(targetEmail);
+            } else {
+                await resendOtpApi(targetEmail);
+            }
+            setOtpCode("");
             setTimer(RESEND_COOLDOWN);
+            setSuccessMessage(
+                isResetMode
+                    ? "A new password reset code has been sent to your email."
+                    : "A new verification code has been sent to your email."
+            );
         } catch (err) {
             setErrorMessage(sanitizeErrorMessage(err, "Could not resend code. Please try again."));
         } finally {
@@ -384,7 +398,7 @@ const Auth = () => {
     const activeResetEmail = submittedEmail || resetEmail;
 
     return (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <div className="modal-backdrop auth-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-title">
             <SEO
                 title={
                     isForgotMode
@@ -405,7 +419,7 @@ const Auth = () => {
             />
             <div className="modal-blur" onClick={handleClose} aria-hidden="true" />
 
-            <div className="modal-box">
+            <div className="modal-box auth-modal-box">
                 <button
                     className="modal-close-btn"
                     onClick={handleClose}
@@ -442,7 +456,7 @@ const Auth = () => {
                             ) : isLoginMode ? (
                                 "Enter your credentials to access your account"
                             ) : (
-                                "Get started in seconds"
+                                ""
                             )}
                         </p>
                     </div>
@@ -464,11 +478,17 @@ const Auth = () => {
                     {isOtpStage ? (
                         <form onSubmit={handleOtpSubmit} className="auth-form">
                             <div className="form-group">
-                                <label className="form-label">One-Time Password</label>
+                                <label className="form-label" id="auth-otp-label">Verification code</label>
                                 <OtpInput
                                     value={otpCode}
-                                    onChange={(val) => setOtpCode(val)}
+                                    onChange={(val) => {
+                                        setErrorMessage("");
+                                        setSuccessMessage("");
+                                        setOtpCode(val);
+                                    }}
                                     disabled={loading}
+                                    helperText="Paste your 6-digit code or enter each digit."
+                                    labelId="auth-otp-label"
                                 />
                             </div>
 
@@ -532,7 +552,7 @@ const Auth = () => {
                             </div>
 
                             <div className="form-group">
-                                <label className="form-label">One-Time Password</label>
+                                <label className="form-label" id="reset-otp-label">Verification code</label>
                                 <OtpInput
                                     value={otpCode}
                                     onChange={(val) => {
@@ -541,6 +561,8 @@ const Auth = () => {
                                         setOtpCode(val);
                                     }}
                                     disabled={loading}
+                                    helperText="Paste your 6-digit code or enter each digit."
+                                    labelId="reset-otp-label"
                                 />
                             </div>
 
@@ -732,7 +754,7 @@ const Auth = () => {
                                 <button
                                     type="button"
                                     onClick={handleResend}
-                                    disabled={resending || timer > 0}
+                                    disabled={loading || resending || timer > 0}
                                     className="auth-link auth-inline-btn"
                                 >
                                     {resending
@@ -742,7 +764,35 @@ const Auth = () => {
                                             : "Resend code"}
                                 </button>
                             </>
-                        ) : isForgotMode || isResetMode ? (
+                        ) : isResetMode ? (
+                            <>
+                                <div>
+                                    Didn't receive your code?{" "}
+                                    <button
+                                        type="button"
+                                        onClick={handleResend}
+                                        disabled={loading || resending || timer > 0}
+                                        className="auth-link auth-inline-btn"
+                                    >
+                                        {resending
+                                            ? "Sending..."
+                                            : timer > 0
+                                                ? `Resend code in ${timer}s`
+                                                : "Resend code"}
+                                    </button>
+                                </div>
+                                <div className="auth-footer-secondary">
+                                    Back to login{" "}
+                                    <button
+                                        type="button"
+                                        onClick={handleBackToLogin}
+                                        className="auth-link auth-inline-btn"
+                                    >
+                                        Sign in
+                                    </button>
+                                </div>
+                            </>
+                        ) : isForgotMode ? (
                             <>
                                 Back to login{" "}
                                 <button
