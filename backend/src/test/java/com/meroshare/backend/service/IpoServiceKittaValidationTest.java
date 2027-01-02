@@ -20,9 +20,11 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -119,5 +121,29 @@ class IpoServiceKittaValidationTest {
         when(meroshareApiService.getIpoDetails(any(), anyInt())).thenThrow(new RuntimeException("down"));
 
         assertDoesNotThrow(() -> ipoService.validateKitta(request(1), "u"));
+    }
+
+    @Test
+    void alertLookupFallsBackToAnotherVerifiedUsersAccount() {
+        MeroshareAccount unavailable = new MeroshareAccount();
+        unavailable.setId(1L);
+        unavailable.setDpId("dp-1");
+        unavailable.setUsername("first");
+        unavailable.setPassword("enc");
+
+        MeroshareAccount available = new MeroshareAccount();
+        available.setId(2L);
+        available.setDpId("dp-2");
+        available.setUsername("second");
+        available.setPassword("enc");
+
+        List<Map> openIpos = List.of(Map.of("companyShareId", 812));
+        when(accountRepository.findAllForEnabledUsers()).thenReturn(List.of(unavailable, available));
+        when(meroshareApiService.login("dp-1", "first", "plain"))
+                .thenThrow(new RuntimeException("invalid stored credentials"));
+        when(meroshareApiService.login("dp-2", "second", "plain")).thenReturn("token");
+        when(meroshareApiService.getOpenIpos("token")).thenReturn(openIpos);
+
+        assertSame(openIpos, ipoService.getOpenIposForAlerts());
     }
 }

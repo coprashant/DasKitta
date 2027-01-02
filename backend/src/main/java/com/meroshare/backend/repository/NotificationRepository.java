@@ -14,6 +14,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     List<Notification> findByAppUserAndIsDeletedFalseOrderByCreatedAtDesc(AppUser appUser, Pageable pageable);
 
+    boolean existsByAppUserAndTypeAndDetail(AppUser appUser, String type, String detail);
+
     @Modifying
     @Query("update Notification n set n.isRead = true where n.id = :id and n.appUser = :appUser and n.isDeleted = false")
     int markAsRead(@Param("id") Long id, @Param("appUser") AppUser appUser);

@@ -140,6 +140,10 @@ GET    /ipo/history                Get application history
 GET    /ipo/cdsc-summary           Get CDSC summary data
 ```
 
+Open IPO alerts run in the backend every 30 minutes. Each enabled (verified) user is emailed
+once per IPO with a link to `/ipo/apply`. Set `IPO_ALERTS_ENABLED=false` to disable the job,
+or `IPO_ALERTS_FRONTEND_URL` to change the link origin.
+
 ### Market Data Endpoints
 ```
 GET    /nepse/live-market          Real-time market data
@@ -211,8 +215,10 @@ export CORS_ALLOWED_ORIGINS='http://localhost:5173'
 export MEROSHARE_BASE_URL='https://webbackend.cdsc.com.np/api'
 export NEPSE_API_URL='http://localhost:8000'
 
-export SPRING_MAIL_USERNAME='your_email@gmail.com'
-export SPRING_MAIL_PASSWORD='your_app_password'
+export EMAIL_SERVICE_URL='https://your-email-service/send'
+export EMAIL_SERVICE_API_KEY='your_email_service_api_key'
+export EMAIL_SERVICE_ACCOUNT='your_email_account_key'
+export IPO_ALERTS_FRONTEND_URL='https://daskitta.vercel.app'
 ```
 
 3. Run the application:

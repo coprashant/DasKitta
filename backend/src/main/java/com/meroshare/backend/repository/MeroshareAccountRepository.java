@@ -13,5 +13,9 @@ public interface MeroshareAccountRepository extends JpaRepository<MeroshareAccou
     @Query("SELECT ma FROM MeroshareAccount ma JOIN FETCH ma.appUser WHERE ma.appUser.id = :appUserId")
     List<MeroshareAccount> findByAppUserId(@Param("appUserId") Long appUserId);
 
+    @Query("SELECT ma FROM MeroshareAccount ma JOIN FETCH ma.appUser " +
+            "WHERE ma.appUser.enabled = true ORDER BY ma.id")
+    List<MeroshareAccount> findAllForEnabledUsers();
+
     boolean existsByUsernameAndAppUserId(String username, Long appUserId);
 }

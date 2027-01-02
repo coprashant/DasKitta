@@ -17,5 +17,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     boolean existsByUsernameIgnoreCase(String username);
     List<AppUser> findAllByUsernameIgnoreCase(String username);
     boolean existsByEmail(String email);
+    List<AppUser> findByEnabledTrue();
     List<AppUser> findByEnabledFalseAndCreatedAtBefore(LocalDateTime cutoff);
 }

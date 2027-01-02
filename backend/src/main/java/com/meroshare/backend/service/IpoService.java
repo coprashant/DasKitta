@@ -114,6 +114,27 @@ public class IpoService {
         return meroshareApiService.getOpenIpos(token);
     }
 
+    public List getOpenIposForAlerts() {
+        List<MeroshareAccount> accounts = accountRepository.findAllForEnabledUsers();
+        if (accounts.isEmpty()) {
+            log.warn("[IPO_ALERT] Cannot check open IPOs because no verified user has a Meroshare account");
+            return List.of();
+        }
+
+        for (MeroshareAccount account : accounts) {
+            try {
+                String token = loginAccount(account);
+                return meroshareApiService.getOpenIpos(token);
+            } catch (Exception e) {
+                log.warn("[IPO_ALERT] Could not use Meroshare account {}: {}",
+                        account.getId(), e.getMessage());
+            }
+        }
+
+        log.warn("[IPO_ALERT] Open IPO check failed for all available Meroshare accounts");
+        return List.of();
+    }
+
     public List getClosedIpos(String username) {
         MeroshareAccount account = getFirstAccount(username);
         String token = loginAccount(account);
