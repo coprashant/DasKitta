@@ -73,7 +73,7 @@ class IpoAlertServiceTest {
 
         verify(emailServiceClient).sendEmail(
                 eq("verified@example.com"),
-                eq("IPO now open: Example & Co"),
+                eq("A new IPO is calling: Example & Co"),
                 contains("https://daskitta.vercel.app/ipo/apply"),
                 contains("https://daskitta.vercel.app/ipo/apply"),
                 eq("DasKitta IPO Alerts")
@@ -81,12 +81,15 @@ class IpoAlertServiceTest {
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
         verify(emailServiceClient).sendEmail(
                 eq("verified@example.com"),
-                eq("IPO now open: Example & Co"),
+                eq("A new IPO is calling: Example & Co"),
                 any(String.class),
                 html.capture(),
                 eq("DasKitta IPO Alerts")
         );
         assertTrue(html.getValue().contains("Example &amp; Co"));
+        assertTrue(html.getValue().contains("A fresh opportunity, verified-user."));
+        assertTrue(html.getValue().contains("IPO window open"));
+        assertTrue(html.getValue().contains("Review &amp; apply for this IPO"));
 
         ArgumentCaptor<Notification> saved = ArgumentCaptor.forClass(Notification.class);
         verify(notificationRepository).save(saved.capture());

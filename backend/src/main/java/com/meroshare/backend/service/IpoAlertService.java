@@ -78,9 +78,9 @@ public class IpoAlertService {
             return;
         }
 
-        String subject = "IPO now open: " + alert.companyName();
-        String body = buildTextBody(alert, applyUrl);
-        String html = buildHtmlBody(alert, applyUrl);
+        String subject = "A new IPO is calling: " + alert.companyName();
+        String body = buildTextBody(user, alert, applyUrl);
+        String html = buildHtmlBody(user, alert, applyUrl);
 
         try {
             emailServiceClient.sendEmail(
@@ -120,48 +120,104 @@ public class IpoAlertService {
         }
     }
 
-    private String buildTextBody(IpoAlert alert, String applyUrl) {
+    private String buildTextBody(AppUser user, IpoAlert alert, String applyUrl) {
         StringBuilder body = new StringBuilder()
-                .append("DasKitta IPO Alert\n\n")
+                .append("Hey ")
+                .append(displayName(user))
+                .append(", a new opportunity is open!\n\n")
                 .append(alert.companyName())
-                .append(" is now open for IPO application.\n");
+                .append(" is now accepting IPO applications through DasKitta.\n");
         if (!alert.scrip().isBlank()) {
             body.append("Scrip: ").append(alert.scrip()).append('\n');
         }
         if (!alert.closeDate().isBlank()) {
-            body.append("Closing date: ").append(alert.closeDate()).append('\n');
+            body.append("Application window closes: ").append(alert.closeDate()).append('\n');
         }
-        return body.append("\nApply now: ").append(applyUrl)
-                .append("\n\nYou received this email because you have a verified DasKitta account.")
+        return body.append("\nReview the IPO and apply from your dashboard: ").append(applyUrl)
+                .append("\n\nA little heads-up from DasKitta: always review the issue details ")
+                .append("before applying.")
+                .append("\n\nYou are receiving this because your DasKitta account is verified.")
                 .toString();
     }
 
-    private String buildHtmlBody(IpoAlert alert, String applyUrl) {
+    private String buildHtmlBody(AppUser user, IpoAlert alert, String applyUrl) {
+        String greetingName = HtmlUtils.htmlEscape(displayName(user));
         String companyName = HtmlUtils.htmlEscape(alert.companyName());
         String scrip = HtmlUtils.htmlEscape(alert.scrip());
         String closeDate = HtmlUtils.htmlEscape(alert.closeDate());
         String escapedUrl = HtmlUtils.htmlEscape(applyUrl);
 
-        StringBuilder details = new StringBuilder();
+        StringBuilder details = new StringBuilder(
+                "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" "
+                        + "style=\"margin:24px 0; background-color:#F8FAFC; border:1px solid #E2E8F0; "
+                        + "border-radius:12px;\">"
+        );
         if (!scrip.isBlank()) {
-            details.append("<p><strong>Scrip:</strong> ").append(scrip).append("</p>");
+            details.append("<tr><td style=\"padding:16px 18px 10px; width:42%; font-size:12px; "
+                            + "font-weight:700; letter-spacing:0.8px; text-transform:uppercase; color:#64748B;\">Scrip</td>")
+                    .append("<td style=\"padding:16px 18px 10px; font-size:15px; font-weight:700; color:#0F172A;\">")
+                    .append(scrip).append("</td></tr>");
         }
         if (!closeDate.isBlank()) {
-            details.append("<p><strong>Closing date:</strong> ").append(closeDate).append("</p>");
+            details.append("<tr><td style=\"padding:")
+                    .append(scrip.isBlank() ? "16px 18px" : "10px 18px 16px")
+                    .append("; width:42%; font-size:12px; font-weight:700; letter-spacing:0.8px; "
+                            + "text-transform:uppercase; color:#64748B;\">Closes</td>")
+                    .append("<td style=\"padding:")
+                    .append(scrip.isBlank() ? "16px 18px" : "10px 18px 16px")
+                    .append("; font-size:15px; font-weight:600; color:#0F172A;\">")
+                    .append(closeDate).append("</td></tr>");
         }
+        details.append("</table>");
 
-        return "<!doctype html>"
-                + "<html><body style=\"margin:0;padding:24px;background:#f8fafc;font-family:Arial,sans-serif;color:#0f172a;\">"
-                + "<div style=\"max-width:560px;margin:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;\">"
-                + "<p style=\"margin:0 0 12px;color:#2563eb;font-weight:700;\">DasKitta IPO Alert</p>"
-                + "<h1 style=\"margin:0 0 12px;font-size:24px;\">" + companyName + " is now open</h1>"
-                + "<p style=\"line-height:1.6;\">This IPO is available for application in DasKitta.</p>"
+        return "<!DOCTYPE html>"
+                + "<html lang=\"en\"><head><meta charset=\"UTF-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
+                + "<title>New IPO: " + companyName + "</title></head>"
+                + "<body style=\"margin:0; padding:0; background-color:#F3F4F6; "
+                + "font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;\">"
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" "
+                + "style=\"background-color:#F3F4F6; padding:40px 16px;\"><tr><td align=\"center\">"
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" "
+                + "style=\"max-width:512px; background-color:#FFFFFF; border-radius:16px; overflow:hidden; "
+                + "border:1px solid #E5E7EB; box-shadow:0 10px 15px -3px rgba(0,0,0,0.05);\">"
+                + "<tr><td style=\"background-color:#0F172A; padding:28px 36px;\">"
+                + "<span style=\"color:#FFFFFF; font-size:22px; font-weight:800; letter-spacing:-0.5px;\">DasKitta</span>"
+                + "</td></tr>"
+                + "<tr><td style=\"padding:36px 36px 32px;\">"
+                + "<span style=\"display:inline-block; padding:6px 10px; border-radius:999px; "
+                + "background-color:#DCFCE7; color:#166534; font-size:11px; font-weight:800; "
+                + "letter-spacing:0.8px; text-transform:uppercase;\">IPO window open</span>"
+                + "<h1 style=\"margin:18px 0 10px; font-size:26px; font-weight:800; "
+                + "color:#0F172A; line-height:1.25;\">A fresh opportunity, " + greetingName + ".</h1>"
+                + "<p style=\"margin:0; font-size:15px; line-height:1.65; color:#475569;\">"
+                + "<strong style=\"color:#0F172A;\">" + companyName + "</strong> is now accepting IPO applications."
+                + "</p>"
                 + details
-                + "<p style=\"margin:28px 0;\"><a href=\"" + escapedUrl + "\" "
-                + "style=\"display:inline-block;padding:12px 20px;border-radius:999px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;\">"
-                + "Open Apply IPO</a></p>"
-                + "<p style=\"font-size:12px;color:#64748b;\">You received this email because you have a verified DasKitta account.</p>"
-                + "</div></body></html>";
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 24px;\">"
+                + "<tr><td><a href=\"" + escapedUrl + "\" style=\"display:block; padding:15px 22px; "
+                + "border-radius:10px; background-color:#2563EB; color:#FFFFFF; text-align:center; "
+                + "text-decoration:none; font-size:15px; font-weight:800;\">Review &amp; apply for this IPO</a></td></tr>"
+                + "</table>"
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" "
+                + "style=\"background-color:#EFF6FF; border-left:4px solid #3B82F6; border-radius:4px;\">"
+                + "<tr><td style=\"padding:12px 16px;\"><p style=\"margin:0; font-size:13px; line-height:1.5; color:#1E3A8A;\">"
+                + "A quick reminder: review the issue details and your information carefully before submitting your application."
+                + "</p></td></tr></table>"
+                + "<p style=\"margin:22px 0 0; font-size:13px; line-height:1.5; color:#94A3B8;\">"
+                + "The window closes sooner than it feels. We will keep an eye out for the next one too."
+                + "</p></td></tr>"
+                + "<tr><td style=\"padding:24px 36px; background-color:#F8FAFC; border-top:1px solid #F1F5F9; text-align:center;\">"
+                + "<p style=\"margin:0 0 4px; font-size:12px; font-weight:500; color:#64748B;\">&copy; "
+                + java.time.Year.now().getValue() + " DasKitta. All rights reserved.</p>"
+                + "<p style=\"margin:0; font-size:12px; color:#94A3B8;\">"
+                + "Sent to your verified DasKitta account. Please do not reply directly to this message.</p>"
+                + "</td></tr></table></td></tr></table></body></html>";
+    }
+
+    private String displayName(AppUser user) {
+        String username = user.getUsername();
+        return username == null || username.isBlank() ? "there" : username.trim();
     }
 
     private record IpoAlert(String shareId, String companyName, String scrip, String closeDate) {
